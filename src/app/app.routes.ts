@@ -16,6 +16,12 @@ export const routes: Routes = [
     title: 'Register · SK-SUbong',
   },
   {
+    path: 'register/:role',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/register.component').then((component) => component.RegisterComponent),
+    title: 'Register · SK-SUbong',
+  },
+  {
     path: 'workspace/:page',
     canActivate: [authGuard],
     loadComponent: () =>

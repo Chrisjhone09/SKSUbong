@@ -1,48 +1,52 @@
 <main class="signin">
   <section class="brand-panel">
-    <div class="brand"><span class="logo">SK</span> SK-SUbong</div>
-    <div class="welcome">
-      <p class="eyebrow">YOUR CAMPUS COMMUNITY</p>
-      <h1>Your campus.<br />Connected.</h1>
-      <p>
-        Find trusted campus information, connect with your school community, and keep up with your
-        classes.
-      </p>
+    <div class="brand">
+      <span class="logo" aria-hidden="true">SK</span
+      ><span>SK-SUbong<small>Campus portal</small></span>
     </div>
-    <small>SK-SUbong · Information Management System</small>
+    <div class="welcome">
+      <p class="auth-display">Your campus.<br />Connected.</p>
+      <p>Keep up with classes, discover campus events, and find official school updates.</p>
+    </div>
   </section>
   <section class="login-panel">
-    <form (ngSubmit)="login()">
-      <span class="eyebrow">WELCOME TO SK-SUbong</span>
-      <h2>Welcome back</h2>
-      <p>Sign in using your school ID number or email.</p>
+    <form class="auth-form" (ngSubmit)="login()">
+      <h1>Welcome back</h1>
+      <p class="form-intro">Sign in with your school ID number or email.</p>
       <label
         >School ID or email<input
           name="schoolId"
           [(ngModel)]="schoolId"
           required
           autocomplete="username"
-          placeholder="ID number or email"
+          autocapitalize="none"
+          spellcheck="false"
       /></label>
-      <label
-        >Password<input
-          name="password"
-          type="password"
-          [(ngModel)]="password"
-          required
-          autocomplete="current-password"
-          placeholder="Your password"
-      /></label>
+      <div class="password-field">
+        <label for="sign-in-password">Password</label>
+        <div class="password-control">
+          <input
+            id="sign-in-password"
+            name="password"
+            [type]="showPassword() ? 'text' : 'password'"
+            [(ngModel)]="password"
+            required
+            autocomplete="current-password"
+          />
+          <button type="button" (click)="showPassword.set(!showPassword())">
+            {{ showPassword() ? 'Hide' : 'Show' }}<span class="sr-only"> password</span>
+          </button>
+        </div>
+      </div>
       @if (error()) {
         <div class="alert error" role="alert">{{ error() }}</div>
       }
       <button class="primary full" [disabled]="busy()">
         {{ busy() ? 'Signing in…' : 'Sign in' }}
       </button>
-      <small
-        >Your workspace opens according to your verified role.
-        <a routerLink="/register">Create an account</a></small
-      >
+      <div class="auth-footer">
+        New to SK-SUbong? <a routerLink="/register">Create an account</a>
+      </div>
     </form>
   </section>
 </main>

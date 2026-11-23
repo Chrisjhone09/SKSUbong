@@ -7,6 +7,8 @@ export interface Account extends ApiRow {
   role: string;
   verification_status: string;
   account_status: string;
+  email?: string;
+  profile_picture?: string | null;
 }
 
 export interface SessionResponse {

@@ -1,0 +1,20 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { RelativeTimePipe } from '../../core/relative-time.pipe';
+import { ContentInteractionsComponent } from './content-interactions.component';
+import { ImageGalleryComponent } from './image-gallery.component';
+
+@Component({
+  selector: 'app-social-post',
+  templateUrl: './social-post.component.html',
+  imports: [DatePipe, DecimalPipe, RelativeTimePipe, ContentInteractionsComponent, ImageGalleryComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SocialPostComponent {
+  readonly post = input.required<Record<string, any>>();
+  readonly profile = output<number>();
+  readonly edit = output<void>();
+  readonly remove = output<void>();
+  readonly report = output<void>();
+  readonly save = output<void>();
+}

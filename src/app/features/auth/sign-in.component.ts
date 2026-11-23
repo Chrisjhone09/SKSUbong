@@ -15,6 +15,7 @@ export class SignInComponent {
 
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly showPassword = signal(false);
   schoolId = '';
   password = '';
 

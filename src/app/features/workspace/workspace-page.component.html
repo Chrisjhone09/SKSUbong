@@ -1,676 +1,1297 @@
-<div class="shell">
-  <aside>
-    <div class="brand">
-      <span class="logo">SK</span>
-      <div>SK-SUbong<small>Campus information</small></div>
-    </div>
-    <p class="nav-label">WORKSPACE</p>
-    <nav>
-      @for (item of pages(); track item) {
-        <button [class.active]="page() === item" (click)="navigate(item)">
-          <span class="nav-dot"></span>{{ item }}
-        </button>
-      }
-    </nav>
-    <div class="account-chip">
-      <span class="avatar">{{ initials() }}</span>
-      <div>
-        <strong>{{ account()!['full_name'] }}</strong><small>{{ account()!['role'] }}</small>
+@if (account(); as currentAccount) {
+  <div class="shell">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <aside class="sidebar">
+      <a class="brand" [routerLink]="['/workspace', landing()]" (click)="menuOpen.set(false)">
+        <span class="logo" aria-hidden="true">SK</span>
+        <span>SK-SUbong<small>Campus portal</small></span>
+      </a>
+      <button
+        class="mobile-menu icon-button"
+        type="button"
+        aria-controls="workspace-navigation"
+        [attr.aria-expanded]="menuOpen()"
+        [attr.aria-label]="menuOpen() ? 'Close navigation' : 'Open navigation'"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        <app-ui-icon [name]="menuOpen() ? 'close' : 'menu'" />
+      </button>
+      <div class="sidebar-body" id="workspace-navigation" [class.menu-open]="menuOpen()">
+        <nav aria-label="Workspace" (keydown.escape)="menuOpen.set(false)">
+          <p class="nav-label">Campus</p>
+          @for (item of pages().slice(0, pages().indexOf('My Account')); track item) {
+            <a
+              [routerLink]="['/workspace', item]"
+              [attr.aria-current]="page() === item ? 'page' : null"
+              (click)="menuOpen.set(false)"
+            >
+              <app-ui-icon [name]="item" />{{ item === 'Campus Info' ? 'Campus Information' : item }}
+            </a>
+          }
+          @if (pages().length > pages().indexOf('My Account') + 1) {
+            <p class="nav-label">Administration</p>
+            @for (item of pages().slice(pages().indexOf('My Account') + 1); track item) {
+              <a
+                [routerLink]="['/workspace', item]"
+                [attr.aria-current]="page() === item ? 'page' : null"
+                (click)="menuOpen.set(false)"
+              >
+                <app-ui-icon [name]="item" />{{ item }}
+              </a>
+            }
+          }
+        </nav>
+        <div class="sidebar-account">
+          <a
+            class="account-chip"
+            [routerLink]="['/workspace', 'My Account']"
+            [attr.aria-current]="page() === 'My Account' ? 'page' : null"
+            (click)="menuOpen.set(false)"
+          >
+            <span class="avatar" aria-hidden="true">
+              @if (currentAccount.profile_picture) {
+                <img [src]="currentAccount.profile_picture" alt="" />
+              } @else {
+                {{ initials() }}
+              }
+            </span>
+            <span>
+              <strong>{{ currentAccount.full_name }}</strong>
+              <small>{{ roleLabel(currentAccount.role) }}</small>
+            </span>
+          </a>
+          <button
+            class="sidebar-logout icon-button"
+            type="button"
+            aria-label="Log out"
+            title="Log out"
+            (click)="logoutDialog.showModal()"
+          >
+            <app-ui-icon name="logout" />
+          </button>
+        </div>
       </div>
-    </div>
-  </aside>
-  <div class="workspace">
-    <header>
-      <span
-        >SK-SUbong <span class="muted">/ {{ page() }}</span></span
-      ><span class="avatar">{{ initials() }}</span>
-    </header>
-    <main class="content">
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">CAMPUS WORKSPACE</p>
-          <h1>{{ page() }}</h1>
-          <p>
-            {{
-              page() === 'Home'
-                ? 'Welcome back. Here is what is happening around campus.'
-                : 'Your campus information, connected and organized.'
-            }}
-          </p>
+    </aside>
+    <div class="workspace">
+      <header class="workspace-header">
+        <div class="breadcrumb">
+          <span>Workspace</span><app-ui-icon name="chevron" /><strong>{{ page() }}</strong>
         </div>
-        <div class="actions">
-          @if (page() === 'Home' && can('posts.write')) {
-            <button class="primary" (click)="openForm('post')">+ Create post</button>
+        <a
+          class="account-link avatar"
+          [routerLink]="['/workspace', 'My Account']"
+          aria-label="My Account"
+          title="My Account"
+        >
+          @if (currentAccount.profile_picture) {
+            <img [src]="currentAccount.profile_picture" alt="" />
+          } @else {
+            {{ initials() }}
           }
-          @if (page() === 'To Go' && can('organizations.publish')) {
-            <button class="primary" (click)="openForm('event')">+ Create event</button>
-          }
-          @if (page() === 'Announcements' && can('official.manage')) {
-            <button class="primary" (click)="openForm('announcement')">+ Create notice</button>
-          }
-          @if (page() === 'Campus Info' && can('official.manage')) {
-            <button class="primary" (click)="openForm('information')">+ Add information</button>
-          }
-        </div>
-      </div>
-      @if (account()!['verification_status'] !== 'Verified') {
-        <div class="alert">
-          Your role verification is {{ account()!['verification_status'] }}. Publishing and
-          administrative actions require verification.
-        </div>
-      }
-      @if (error()) {
-        <div class="alert error" role="alert">{{ error() }}</div>
-      }
-      @if (notice()) {
-        <div class="alert success" role="status">{{ notice() }}</div>
-      }
-      @if (page() === 'To Go' || page() === 'Saved Items') {
-        <div class="tabs">
-          @for (
-            type of page() === 'To Go'
-              ? ['places', 'events']
-              : ['posts', 'places', 'events', 'announcements'];
-            track type
-          ) {
-            <button [class.active]="kind === type" (click)="tab(type)">
-              {{ type | titlecase }}
-            </button>
-          }
-        </div>
-      }
-      @if (form() && form() !== 'logout') {
-        <div class="editor-layout">
-          <section class="card">
-            <div class="section-title">
-              <h2>{{ form() | titlecase }}</h2>
-              <button (click)="form.set('')" aria-label="Close form">×</button>
+        </a>
+      </header>
+      <main class="content" id="main-content" tabindex="-1">
+        <div class="page-heading" [class.home-heading]="isFeed()">
+          <div class="page-intro">
+            <div class="page-icon"><app-ui-icon [name]="page()" /></div>
+            <div>
+              <h1>{{ page() === 'Home' ? 'Campus feed' : page() === 'Campus Info' ? 'Campus Information' : page() }}</h1>
+              <p>{{ pageDescriptions[page()] }}</p>
             </div>
-            <form (ngSubmit)="submit()">
-              @if (form() === 'post') {
-                <label
-                  >Post type<select name="postType" [(ngModel)]="draft['postType']">
-                    @for (t of ['General', 'Concern', 'Feedback', 'Recommendation']; track t) {
-                      <option>{{ t }}</option>
-                    }
-                  </select></label
-                >
-                @if (can('organizations.publish')) {
+          </div>
+          <div class="actions">
+            @if (page() === 'My Class' && account()?.role === 'Student') {
+              <button class="primary" type="button" (click)="openAddClass()">
+                + Add class
+              </button>
+            }
+            @if (page() === 'My Class' && can('classes.publish')) {
+              <button class="primary" (click)="openForm('class')">+ Create class</button>
+            }
+            @if (isExplore() && kind === 'events' && can('organizations.publish')) {
+              <button class="primary" (click)="openForm('event')">+ Create event</button>
+            }
+            @if (isExplore() && kind === 'places' && canPostPlace()) {
+              <button class="primary" (click)="openForm('place')">+ Post about a place</button>
+            }
+            @if (page() === 'Get to Know' && can('official.manage')) {
+              <button class="primary" (click)="openForm('directory')">+ Add directory entry</button>
+            }
+            @if (page() === 'Announcements' && canPostAnnouncement()) {
+              <button class="primary" (click)="openForm('announcement')">+ Create notice</button>
+            }
+            @if (page() === 'Campus Info' && can('official.manage')) {
+              <button class="primary" (click)="openForm('information')">+ Add information</button>
+            }
+          </div>
+        </div>
+        @if (account()!['verification_status'] !== 'Verified') {
+          <div class="alert">
+            Your role verification is {{ account()!['verification_status'] }}. Publishing and
+            administrative actions require verification.
+          </div>
+        }
+        @if (error()) {
+          <div class="alert error" role="alert">{{ error() }}</div>
+        }
+        @if (notice()) {
+          <div class="alert success" role="status">{{ notice() }}</div>
+        }
+        @if (isFeed() && can('posts.write') && !form() && !details()) {
+          <div class="card feed-composer">
+            <span class="avatar" aria-hidden="true">
+              @if (currentAccount.profile_picture) {
+                <img [src]="currentAccount.profile_picture" alt="" />
+              } @else { {{ initials() }} }
+            </span>
+            <button type="button" (click)="openForm('post')">
+              What’s on your mind?
+            </button>
+          </div>
+        }
+        @if (isExplore() || page() === 'Saved Items') {
+          <div
+            class="tabs"
+            role="group"
+            [attr.aria-label]="isExplore() ? 'To Go categories' : 'Saved item type'"
+          >
+            @for (
+              type of isExplore() ? (account()?.role === 'Staff' ? ['places'] : ['places', 'events']) : ['posts', 'places', 'events', 'announcements'];
+              track type
+            ) {
+              <button
+                [class.active]="kind === type"
+                [attr.aria-pressed]="kind === type"
+                (click)="tab(type)"
+              >
+                {{ type | titlecase }}
+              </button>
+            }
+          </div>
+        }
+        @if (form()) {
+          @if (form() === 'report') {
+            <dialog #reportDialog class="report-dialog" aria-labelledby="editor-heading"
+              (cancel)="form.set(''); details.set(null)">
+              @if (error()) { <p class="alert error" role="alert">{{ error() }}</p> }
+              <ng-container *ngTemplateOutlet="editor" />
+            </dialog>
+          } @else {
+            <ng-container *ngTemplateOutlet="editor" />
+          }
+          <ng-template #editor>
+          <div class="editor-layout">
+            <section class="card">
+              <div class="section-title">
+                <h2 #editorTitle id="editor-heading" tabindex="-1">{{ formTitle() }}</h2>
+                <button class="icon-button" (click)="form.set('')" aria-label="Close form">
+                  <app-ui-icon name="close" />
+                </button>
+              </div>
+              <form (ngSubmit)="submit()">
+                @if (form() === 'class') {
+                  <label>Subject<input name="subject" [(ngModel)]="draft['subject']" required maxlength="150" /></label>
+                  <label>Section<input name="section" [(ngModel)]="draft['section']" required maxlength="50" /></label>
+                  <label>Schedule <span class="field-optional">(optional)</span><input name="schedule" [(ngModel)]="draft['schedule']" maxlength="150" placeholder="e.g. Mon/Wed 9:00–10:30 AM" /></label>
+                }
+                @if (form() === 'post') {
+                  @if (can('organizations.publish')) {
+                    <label
+                      >Publish as<select
+                        name="organizationId"
+                        [(ngModel)]="draft['organizationId']"
+                      >
+                        <option [ngValue]="null">Personal post</option>
+                        @for (o of organizations(); track o['organization_id']) {
+                          <option [ngValue]="o['organization_id']">{{ o['name'] }}</option>
+                        }
+                      </select></label
+                    >
+                  }
+                }
+                @if (form() === 'directory') {
+                  <label>Name<input name="name" [(ngModel)]="draft['name']" required maxlength="150" /></label>
+                  <label>Role or position<input name="role" [(ngModel)]="draft['role']" required maxlength="150" /></label>
+                  <label>Description<textarea name="description" [(ngModel)]="draft['description']" required maxlength="20000"></textarea></label>
+                }
+                @if (form() === 'event') {
                   <label
-                    >Publish as<select name="organizationId" [(ngModel)]="draft['organizationId']">
-                      <option [ngValue]="null">Personal post</option>
+                    >Organization<select
+                      name="organization"
+                      [(ngModel)]="draft['organizationId']"
+                      required
+                    >
+                      <option value="">Select organization</option>
                       @for (o of organizations(); track o['organization_id']) {
-                        <option [ngValue]="o['organization_id']">{{ o['name'] }}</option>
+                        <option [value]="o['organization_id']">{{ o['name'] }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Location<input
+                      name="location"
+                      [(ngModel)]="draft['location']"
+                      required
+                      maxlength="255"
+                  /></label>
+                  <div class="two-col">
+                    <label
+                      >Start<input
+                        type="datetime-local"
+                        name="start"
+                        [(ngModel)]="draft['start']"
+                        required /></label
+                    ><label
+                      >End<input
+                        type="datetime-local"
+                        name="end"
+                        [(ngModel)]="draft['end']"
+                        required
+                    /></label>
+                  </div>
+                }
+                @if (
+                  ['post', 'edit-post', 'place', 'event', 'update', 'announcement', 'information'].includes(
+                    form()
+                  )
+                ) {
+                  @if (form() === 'place' && account()?.role === 'BusinessOwner') {
+                    <label>Business
+                      <select name="businessId" [(ngModel)]="draft['business_id']" required>
+                        <option [ngValue]="null">Choose your business</option>
+                        @for (business of businessOptions(); track business['id']) {
+                          <option [ngValue]="business['id']">{{ business['name'] }}</option>
+                        }
+                      </select>
+                    </label>
+                  }
+                  @if (form() === 'event' || form() === 'information') {
+                    <label
+                      >Title<input
+                        name="title"
+                        [(ngModel)]="draft['title']"
+                        required
+                        maxlength="200"
+                    /></label>
+                  }
+                  <label
+                    >{{
+                      form() === 'post' || form() === 'edit-post' || form() === 'place'
+                        ? 'Post text'
+                        : form() === 'event'
+                          ? 'Description'
+                          : 'Content'
+                    }}<textarea
+                      name="content"
+                      [(ngModel)]="draft[form() === 'event' || form() === 'place' ? 'description' : 'content']"
+                      [required]="!['post', 'edit-post', 'place'].includes(form())"
+                      maxlength="20000"
+                      rows="6"
+                      [placeholder]="form() === 'post' ? 'What’s happening on campus?' : ''"
+                    ></textarea>
+                  </label>
+                }
+                @if (form() === 'post' && !draft['organizationId']) {
+                  <label class="checkbox"
+                    ><input
+                      type="checkbox"
+                      name="anonymous"
+                      [(ngModel)]="draft['isAnonymous']"
+                    />Post anonymously</label
+                  >
+                }
+                @if (
+                  [
+                    'post',
+                    'edit-post',
+                    'event',
+                    'place',
+                    'announcement',
+                    'information',
+                    'directory',
+                    'profile',
+                  ].includes(form())
+                ) {
+                  @if (draft['images']?.length) {
+                    <app-image-gallery [images]="draft['images']" />
+                    <label class="checkbox"
+                      ><input
+                        name="clearImages"
+                        type="checkbox"
+                        [(ngModel)]="draft['clearImages']"
+                      />Remove existing photos</label
+                    >
+                    <p class="muted">Selecting new photos replaces the existing gallery.</p>
+                  }
+                  <label
+                    >{{ form() === 'profile' ? 'Profile photo' : 'Photos'
+                    }}<input
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      [multiple]="form() !== 'profile'"
+                      [disabled]="busy()"
+                      (change)="pickImages($event)"
+                  /></label>
+                  <div class="image-previews">
+                    @for (picture of pictures(); track $index) {
+                      <div>
+                        <img [src]="picture" alt="Selected photo" />
+                        <button
+                          type="button"
+                          (click)="removePicture($index)"
+                          [attr.aria-label]="'Remove photo ' + ($index + 1)"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    }
+                  </div>
+                }
+                @if (form() === 'meeting-status') {
+                  <label
+                    >Meeting date<input
+                      name="date"
+                      type="date"
+                      [(ngModel)]="draft['date']"
+                      required
+                  /></label>
+                  <label
+                    >Class status<select
+                      name="meetingStatus"
+                      [(ngModel)]="draft['status']"
+                      required
+                    >
+                      <option value="Scheduled">Class is scheduled</option>
+                      <option value="Cancelled">Class is cancelled</option>
+                      <option value="Rescheduled">Class is rescheduled</option>
+                    </select></label
+                  >
+                  @if (draft['status'] === 'Rescheduled') {
+                    <label>New date and time (Philippine time)
+                      <input name="rescheduledAt" type="datetime-local" [(ngModel)]="draft['rescheduledAt']" />
+                    </label>
+                  }
+                  <label
+                    >Additional instructions
+                    <textarea
+                      name="instructions"
+                      [(ngModel)]="draft['instructions']"
+                      maxlength="2000"
+                    ></textarea>
+                  </label>
+                }
+                @if (form() === 'announcement') {
+                  <label
+                    >Audience<select name="audience" [(ngModel)]="draft['audience']">
+                      @for (a of ['All students', 'All campus', 'Faculty', 'Staff']; track a) {
+                        <option>{{ a }}</option>
                       }
                     </select></label
                   >
                 }
-              }
-              @if (form() === 'event') {
-                <label
-                  >Organization<select
-                    name="organization"
-                    [(ngModel)]="draft['organizationId']"
-                    required
-                  >
-                    <option value="">Select organization</option>
-                    @for (o of organizations(); track o['organization_id']) {
-                      <option [value]="o['organization_id']">{{ o['name'] }}</option>
-                    }
-                  </select></label
-                ><label
-                  >Location<input
-                    name="location"
-                    [(ngModel)]="draft['location']"
-                    required
-                    maxlength="255"
-                /></label>
-                <div class="two-col">
+                @if (form() === 'information') {
                   <label
-                    >Start<input
-                      type="datetime-local"
-                      name="start"
-                      [(ngModel)]="draft['start']"
-                      required /></label
+                    >Category<select name="category" [(ngModel)]="draft['category']">
+                      @for (cat of ['Directory', 'Services', 'Guidelines']; track cat) {
+                        <option>{{ cat }}</option>
+                      }
+                    </select></label
                   ><label
-                    >End<input type="datetime-local" name="end" [(ngModel)]="draft['end']" required
-                  /></label>
-                </div>
-              }
-              @if (['post', 'event', 'update', 'announcement', 'information'].includes(form())) {
-                <label
-                  >Title<input
-                    name="title"
-                    [(ngModel)]="draft['title']"
-                    required
-                    maxlength="200" /></label
-                ><label
-                  >Content<textarea
-                    name="content"
-                    [(ngModel)]="draft[form() === 'event' ? 'description' : 'content']"
-                    required
-                    maxlength="20000"
-                    rows="6"
-                  ></textarea>
-                </label>
-              }
-              @if (form() === 'post' && !draft['organizationId']) {
-                <label class="checkbox"
-                  ><input type="checkbox" name="anonymous" [(ngModel)]="draft['isAnonymous']" />Post
-                  anonymously</label
-                >
-              }
-              @if (form() === 'announcement') {
-                <label
-                  >Audience<select name="audience" [(ngModel)]="draft['audience']">
-                    @for (a of ['All students', 'All campus', 'Faculty', 'Staff']; track a) {
-                      <option>{{ a }}</option>
-                    }
-                  </select></label
-                >
-              }
-              @if (form() === 'information') {
-                <label
-                  >Category<select name="category" [(ngModel)]="draft['category']">
-                    @for (cat of ['Directory', 'Services', 'Guidelines']; track cat) {
-                      <option>{{ cat }}</option>
-                    }
-                  </select></label
-                ><label
-                  >Status<select name="status" [(ngModel)]="draft['status']">
-                    <option>Published</option>
-                    <option>Inactive</option>
-                  </select></label
-                >
-              }
-              @if (form() === 'interaction') {
-                <label
-                  >Interaction<select name="interaction" [(ngModel)]="draft['type']">
-                    <option>Comment</option>
-                    <option>Rating</option>
-                  </select></label
-                >
-                @if (draft['type'] === 'Rating') {
+                    >Status<select name="status" [(ngModel)]="draft['status']">
+                      <option>Published</option>
+                      <option>Inactive</option>
+                    </select></label
+                  >
+                }
+                @if (form() === 'report') {
                   <label
-                    >Rating<select name="rating" [(ngModel)]="draft['rating']">
-                      @for (n of [1, 2, 3, 4, 5]; track n) {
-                        <option [ngValue]="n">{{ n }} out of 5</option>
+                    >Reason<select name="reason" [(ngModel)]="draft['reason']" required>
+                      <option value="">Choose a reason</option>
+                      @for (
+                        reason of [
+                          'Spam',
+                          'Harassment or bullying',
+                          'Inappropriate content',
+                          'False or misleading information',
+                          'Offensive language',
+                          'Privacy violation',
+                          'Other',
+                        ];
+                        track reason
+                      ) {
+                        <option>{{ reason }}</option>
                       }
                     </select></label
                   >
-                } @else {
+                  @if (draft['reason'] === 'Other') {
+                    <label
+                      >Other reason<input
+                        name="otherReason"
+                        [(ngModel)]="draft['otherReason']"
+                        required
+                        maxlength="150"
+                    /></label>
+                  }
                   <label
-                    >Comment<textarea
-                      name="comment"
-                      [(ngModel)]="draft['comment']"
+                    >Additional details (optional)
+                    <textarea
+                      name="details"
+                      [(ngModel)]="draft['details']"
+                      maxlength="20000"
+                    ></textarea>
+                  </label>
+                }
+                @if (form() === 'resolution') {
+                  <h3>{{ draft['title'] }}</h3>
+                  <p>{{ draft['reason'] }} · {{ draft['details'] }}</p>
+                  @if (draft['internal_author']) {
+                    <div class="alert">
+                      Internal author: {{ draft['internal_author'] }} · For authorized moderation
+                      only
+                    </div>
+                  }
+                  <label
+                    >Moderation action<select name="action" [(ngModel)]="draft['action']">
+                      <option>Retain</option>
+                      <option>Remove</option>
+                      <option>Restore</option>
+                    </select></label
+                  ><label
+                    >Review notes<textarea
+                      name="notes"
+                      [(ngModel)]="draft['notes']"
                       required
                       maxlength="2000"
                     ></textarea>
                   </label>
                 }
+                @if (form() === 'profile') {
+                  <label
+                    >Display name<input
+                      name="fullName"
+                      [(ngModel)]="draft['fullName']"
+                      required
+                      maxlength="150"
+                  /></label>
+                  @if (account()!['role'] === 'Student') {
+                    <label
+                      >Student ID<input
+                        name="schoolId"
+                        [(ngModel)]="draft['schoolId']"
+                        required
+                        maxlength="32"
+                    /></label>
+                  }
+                }
+                @if (form() === 'password') {
+                  <label
+                    >Current password<input
+                      name="currentPassword"
+                      [(ngModel)]="draft['currentPassword']"
+                      type="password"
+                      autocomplete="current-password"
+                      required
+                  /></label>
+                  <label
+                    >New password<input
+                      name="newPassword"
+                      [(ngModel)]="draft['newPassword']"
+                      type="password"
+                      autocomplete="new-password"
+                      minlength="12"
+                      maxlength="128"
+                      required
+                  /></label>
+                  <label>Confirm new password
+                    <input name="confirmPassword" [(ngModel)]="draft['confirmPassword']"
+                      type="password" autocomplete="new-password" [required]="!!draft['newPassword']" />
+                  </label>
+                }
+                <div class="actions">
+                  <button class="primary" [disabled]="busy()">
+                    {{
+                      busy()
+                        ? 'Saving…'
+                        : form() === 'post'
+                          ? 'Publish post'
+                          : form() === 'report'
+                            ? 'Submit report'
+                            : 'Save changes'
+                    }}</button><button type="button" (click)="form.set('')">Cancel</button>
+                </div>
+              </form>
+            </section>
+            @if (form() === 'post' || form() === 'password') {
+              <section class="card help">
+                <app-ui-icon name="System Security" />
+                <h3>{{ form() === 'post' ? 'Post privacy' : 'Changing your password' }}</h3>
+                <p>
+                  {{
+                    form() === 'post'
+                      ? 'Only system administrators can see who wrote an anonymous post.'
+                      : 'Enter your current password and a new password of at least 12 characters.'
+                  }}
+                </p>
+              </section>
+            }
+          </div>
+          </ng-template>
+        } @else if (details() && page() !== 'Campus Info') {
+          <section class="card detail">
+            <button (click)="details.set(null)">← Back to list</button>
+            @if (details()!['kind'] === 'profile') {
+              <div class="profile-heading">
+                <span class="avatar large">
+                  @if (details()!['profile_picture']) {
+                    <img [src]="details()!['profile_picture']" alt="" />
+                  } @else {
+                    {{ rowTitle(details()!).slice(0, 1) }}
+                  }
+                </span>
+                <div>
+                  <h2>{{ details()!['full_name'] }}</h2>
+                  <p>{{ roleLabel(details()!['role']) }}</p>
+                </div>
+              </div>
+              @if (details()!['department'] || details()!['office']) {
+                <p class="muted">{{ details()!['department'] }} {{ details()!['office'] }}</p>
               }
-              @if (form() === 'report') {
-                <label
-                  >Reason<select name="reason" [(ngModel)]="draft['reason']" required>
-                    <option>Incorrect information</option>
-                    <option>Inappropriate content</option>
-                    <option>Duplicate content</option>
-                    <option>Other</option>
-                  </select></label
-                ><label
-                  >Details<textarea
-                    name="details"
-                    [(ngModel)]="draft['details']"
-                    required
-                  ></textarea>
-                </label>
+              @if (details()!['businesses']?.length) {
+                <p class="muted">Businesses: {{ details()!['businesses'].join(', ') }}</p>
               }
-              @if (form() === 'resolution') {
-                <h3>{{ draft['title'] }}</h3>
-                <p>{{ draft['reason'] }} · {{ draft['details'] }}</p>
-                @if (draft['internal_author']) {
-                  <div class="alert">
-                    Internal author: {{ draft['internal_author'] }} · For authorized moderation only
+            } @else {
+            <p class="eyebrow">{{ details()!['category'] || details()!['kind'] }}</p>
+            <h2>{{ rowTitle(details()!) || (details()!['kind'] === 'places' ? 'Place post' : 'Details') }}</h2>
+            <p class="muted">
+              {{ details()!['author_name'] || details()!['location'] }}
+              {{ details()!['organization_name'] }}
+            </p>
+            }
+            <p class="body-copy">{{ details()!['content'] || details()!['description'] || details()!['bio'] }}</p>
+            @if (details()!['business_name']) { <p class="muted">Business: {{ details()!['business_name'] }}</p> }
+            <app-image-gallery [images]="details()!['images'] ?? []" />
+            @if (['posts', 'places', 'events'].includes(details()!['kind'])) {
+                <app-content-interactions
+                  [kind]="details()!['kind']"
+                  [contentId]="details()!['id']"
+                  [businessId]="details()!['business_id'] ?? null"
+                  [ratings]="!!details()!['business_id']"
+                />
+                <div class="actions">
+                  <button (click)="saveBookmark()">Save item</button>
+                  <button (click)="saveBookmark(false)">Unsave</button>
+                </div>
+            }
+          </section>
+        } @else if (loadingList() && !rows().length && page() !== 'My Account') {
+          <div class="card loading" role="status">
+            <span class="sr-only">Loading {{ page().toLowerCase() }}…</span>
+            <div class="skeleton-lines" aria-hidden="true"><span></span><span></span><span></span></div>
+          </div>
+        } @else if (page() === 'My Account') {
+          <section class="card profile-card">
+            <h2>Profile information</h2>
+            <div class="profile-heading">
+              <span class="avatar large">
+                @if (account()!['profile_picture']) {
+                  <img [src]="account()!['profile_picture']" alt="" />
+                } @else {
+                  {{ initials() }}
+                }
+              </span>
+              <div>
+                <h3>{{ account()!['full_name'] }}</h3>
+                <p>{{ roleLabel(currentAccount.role) }}</p>
+              </div>
+            </div>
+            <dl class="account-facts">
+              @if (currentAccount.role === 'Student') { <div>
+                <dt>School ID</dt>
+                <dd>{{ currentAccount.school_id }}</dd>
+              </div> }
+              <div>
+                <dt>Email address</dt>
+                <dd>{{ currentAccount['email'] }}</dd>
+              </div>
+              <div>
+                <dt>Verification</dt>
+                <dd>
+                  <span class="badge" [attr.data-status]="currentAccount.verification_status">{{
+                    currentAccount.verification_status
+                  }}</span>
+                </dd>
+              </div>
+            </dl>
+            <div class="actions">
+              <button
+                class="primary"
+                (click)="
+                  openForm('profile', {
+                    fullName: account()!['full_name'],
+                    schoolId: account()!['school_id'],
+                  })
+                "
+              >
+                Edit profile
+              </button>
+            </div>
+          </section>
+          @if (currentAccount.role === 'BusinessOwner') {
+            <section class="card account-security">
+              <h2>My businesses</h2>
+              @for (name of businessNames(); track $index; let i = $index) {
+                <label>Business {{ i + 1 }}<input [name]="'business' + i" [ngModel]="businessNames()[i]" (ngModelChange)="businessNames()[i] = $event" maxlength="150" /></label>
+                <button type="button" (click)="removeBusinessName(i)">Remove</button>
+              }
+              <div class="actions"><button type="button" (click)="addBusinessName()">+ Add business</button><button class="primary" type="button" [disabled]="busy()" (click)="saveBusinessNames()">Save businesses</button></div>
+            </section>
+          }
+          <section class="card account-security">
+            <h2>Account security</h2>
+            <button type="button" (click)="openForm('password')">Change password</button>
+            @if (currentAccount.role === 'SystemAdministrator') {
+              <button type="button" class="danger" (click)="deleteOwnAccount()">Delete my account</button>
+            }
+          </section>
+        } @else {
+          @if (page() !== 'Database' && page() !== 'System Security' && page() !== 'Permissions') {
+            <div class="search-row">
+              <div class="search-control">
+                <app-ui-icon name="search" />
+                <input
+                  type="search"
+                  aria-label="Search current list"
+                  [placeholder]="
+                    'Search ' + (page() === 'Home' ? 'posts' : isExplore() ? kind : page().toLowerCase()) + '…'
+                  "
+                  [(ngModel)]="search"
+                />
+              </div>
+              @if (page() === 'Announcements') {
+                <select
+                  aria-label="Filter announcements by audience"
+                  [(ngModel)]="announcementAudience"
+                >
+                  <option value="">All audiences</option>
+                  @for (
+                    audience of ['All campus', 'All students', 'Faculty', 'Staff'];
+                    track audience
+                  ) {
+                    <option>{{ audience }}</option>
+                  }
+                </select>
+                <select aria-label="Sort announcements" [(ngModel)]="announcementSort">
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                </select>
+              }
+              @if (page() === 'My Class') {
+                <select
+                  aria-label="Choose instructor"
+                  [(ngModel)]="teacher"
+                  (change)="subject = ''; section = ''"
+                >
+                  <option value="">All instructors</option>
+                  @for (r of classInstructors(); track r['faculty_user_id']) {
+                    <option [value]="r['faculty_user_id']">
+                      {{ r['teacher'] }}
+                    </option>
+                  }
+                </select>
+                <select aria-label="Choose subject" [(ngModel)]="subject" (change)="section = ''">
+                  <option value="">All subjects</option>
+                  @for (name of classSubjects(); track name) {
+                    <option [value]="name">{{ name }}</option>
+                  }
+                </select>
+                <select aria-label="Choose section" [(ngModel)]="section">
+                  <option value="">All sections</option>
+                  @for (name of classSections(); track name) {
+                    <option [value]="name">{{ name }}</option>
+                  }
+                </select>
+              }
+            </div>
+          }
+          @if (page() === 'My Class' && account()?.role === 'Student' && showClassBrowser()) {
+            <section class="card class-browser" aria-labelledby="class-browser-heading">
+              <div class="section-title">
+                <div>
+                  <h2 id="class-browser-heading">Add a class</h2>
+                  <p class="muted">Choose from classes created by verified instructors.</p>
+                </div>
+                <button type="button" (click)="closeAddClass()">Close</button>
+              </div>
+              <div class="class-browser-list">
+                @for (r of classCandidates(); track r['class_id']) {
+                  <article class="class-browser-row">
+                    <div>
+                      <span class="badge">Available class</span>
+                      <h3>{{ r['class_name'] || r['subject'] }}</h3>
+                      <p>{{ r['teacher'] }} · {{ r['subject'] }} · {{ r['section'] }}</p>
+                      @if (r['schedule']) {
+                        <p class="muted">{{ r['schedule'] }}</p>
+                      }
+                    </div>
+                    <button class="primary" type="button" [disabled]="busy()" (click)="enroll(r)">
+                      Add class
+                    </button>
+                  </article>
+                } @empty {
+                  <div class="class-browser-empty">
+                    <app-ui-icon name="My Class" />
+                    <strong>No available classes found</strong>
+                    <p class="muted">Try changing your search or filters.</p>
                   </div>
                 }
-                <label
-                  >Moderation action<select name="action" [(ngModel)]="draft['action']">
-                    <option>Retain</option>
-                    <option>Remove</option>
-                    <option>Restore</option>
-                  </select></label
-                ><label
-                  >Review notes<textarea
-                    name="notes"
-                    [(ngModel)]="draft['notes']"
-                    required
-                    maxlength="2000"
-                  ></textarea>
-                </label>
-              }
-              @if (form() === 'profile') {
-                <label
-                  >Display name<input
-                    name="fullName"
-                    [(ngModel)]="draft['fullName']"
-                    required
-                    maxlength="150"
-                /></label>
-              }
-              <div class="actions">
-                <button class="primary" [disabled]="busy()">
-                  {{ busy() ? 'Saving…' : 'Save changes' }}</button><button
-                  type="button"
-                  (click)="form.set('')"
-                >
-                  Cancel
-                </button>
               </div>
-            </form>
-          </section>
-          <section class="card help">
-            <h3>{{ form() === 'post' ? 'Post privacy' : 'Before you save' }}</h3>
-            <p>
-              {{
-                form() === 'post'
-                  ? 'Anonymous posts hide your identity from the public feed. Authorized moderators retain access to the internal author.'
-                  : 'Review your information before submitting. Changes are checked against your current role and permissions.'
-              }}
-            </p>
-          </section>
-        </div>
-      } @else if (details() && page() !== 'Campus Info') {
-        <section class="card detail">
-          <button (click)="details.set(null)">← Back to list</button>
-          <p class="eyebrow">{{ details()!['category'] || details()!['kind'] }}</p>
-          <h2>{{ rowTitle(details()!) }}</h2>
-          <p class="muted">
-            {{ details()!['author_name'] || details()!['location'] }}
-            {{ details()!['organization_name'] }}
-          </p>
-          <p class="body-copy">{{ details()!['content'] || details()!['description'] }}</p>
-          @if (details()!['kind'] !== 'updates') {
-            <div class="interaction-bar">
-              <button (click)="interact('Upvote')">
-                ↑ {{ interactions()?.['summary']?.upvotes || 0 }}</button
-              ><button (click)="interact('Downvote')">
-                ↓ {{ interactions()?.['summary']?.downvotes || 0 }}</button
-              ><button (click)="interact('Rating')">
-                ☆ Rate ·
-                {{ (interactions()?.['summary']?.rating | number: '1.1-1') || '—' }}</button
-              ><button (click)="interact('Comment')">Comment</button>
-              @if (details()!['kind'] === 'places') {
-                <button (click)="interact('Recommendation')">Recommend</button>
-              }
-            </div>
-            <div class="actions">
-              <button class="primary" (click)="saveBookmark()">Save item</button
-              ><button (click)="saveBookmark(false)">Unsave</button>
-              @if (details()!['kind'] !== 'places') {
-                <button (click)="openForm('report')">Report</button>
-              }
-            </div>
-            <h3>Comments</h3>
-            @for (comment of interactions()?.['comments'] || []; track comment.interaction_id) {
-              <div class="comment">
-                <strong>{{ comment.full_name }}</strong>
-                <p>{{ comment.comment }}</p>
-              </div>
-            } @empty {
-              <p class="muted">No comments yet.</p>
-            }
+            </section>
           }
-        </section>
-      } @else if (page() === 'My Account') {
-        <section class="card">
-          <div class="profile-heading">
-            <span class="avatar large">{{ initials() }}</span>
-            <div>
-              <h2>{{ account()!['full_name'] }}</h2>
-              <p>{{ account()!['role'] }} · {{ account()!['verification_status'] }}</p>
+          @if (page() === 'User Accounts') {
+            <div class="stack">
+              @if (registrationRequests().length) {
+                <section class="card registration-queue">
+                  <div class="section-heading">
+                    <div>
+                      <h2>Registration requests</h2>
+                      <p>These applicants are waiting to verify their email.</p>
+                    </div>
+                    <span class="badge" data-status="Pending">{{ registrationRequests().length }} pending</span>
+                  </div>
+                  @for (r of registrationRequests(); track r['email']) {
+                    <div class="registration-row">
+                      <div>
+                        <strong>{{ r['full_name'] }}</strong>
+                        <small>{{ r['school_id'] ? r['school_id'] + ' · ' : '' }}{{ r['email'] }} · {{ roleLabel(r['role']) }}</small>
+                      </div>
+                      <div class="inline-actions">
+                        <button class="primary" [disabled]="busy()" (click)="verifyRegistrationManually(r)">Verify email manually</button>
+                        <button class="danger" [disabled]="busy()" (click)="rejectRegistrationRequest(r)">Reject</button>
+                      </div>
+                    </div>
+                  }
+                </section>
+              }
+              @for (r of filtered(); track r['user_id']) {
+                <section class="card user-card">
+                  <div class="user-heading">
+                    <span class="avatar" aria-hidden="true">{{ r['full_name'].slice(0, 1) }}</span>
+                    <div>
+                      <h2>{{ r['full_name'] }}</h2>
+                      <small>{{ r['role'] === 'Student' ? r['school_id'] : r['role'] }}</small>
+                    </div>
+                  </div>
+                  <div class="user-fields">
+                    <label
+                      >Role<select [(ngModel)]="r['role']">
+                        @for (role of roles; track role) {
+                          <option [value]="role">{{ roleLabel(role) }}</option>
+                        }
+                      </select></label
+                    ><label
+                      >Account<select [(ngModel)]="r['account_status']">
+                        <option>Active</option>
+                        <option>Suspended</option>
+                        <option>Inactive</option>
+                      </select></label
+                    ><label
+                      >Verification<select [(ngModel)]="r['verification_status']">
+                        <option>Pending</option>
+                        <option>Verified</option>
+                        <option>Rejected</option>
+                      </select></label
+                    >
+                    @if (r['role'] === 'BusinessOwner') {
+                      <label class="user-business-field">Business names
+                        <input
+                          [name]="'businessNames' + r['user_id']"
+                          [(ngModel)]="r['business_names_text']"
+                          placeholder="Business 1, Business 2"
+                          maxlength="5000"
+                        />
+                      </label>
+                    }
+                  </div>
+                  <div class="user-credentials">
+                    <label>Email address
+                      <input type="email" [name]="'email' + r['user_id']" [(ngModel)]="r['email']" maxlength="254" />
+                    </label>
+                    <label>New password <span class="field-optional">(optional)</span>
+                      <input type="password" [name]="'newPassword' + r['user_id']" [(ngModel)]="r['new_password']" minlength="12" maxlength="128" placeholder="Leave blank to keep current" />
+                    </label>
+                  </div>
+                  <div class="actions">
+                    <button class="primary" [disabled]="busy()" (click)="updateUser(r)">
+                      Save account</button
+                    ><button
+                      class="danger"
+                      [disabled]="busy()"
+                      (click)="deleteUser(r)"
+                    >
+                      Delete account
+                    </button>
+                  </div>
+                </section>
+              } @empty {
+                <ng-container *ngTemplateOutlet="emptyState" />
+              }
             </div>
-          </div>
-          <div class="actions">
-            <button
-              class="primary"
-              (click)="openForm('profile', { fullName: account()!['full_name'] })"
-            >
-              Edit display name</button
-            ><button (click)="openForm('logout')">Log out</button>
-          </div>
-        </section>
-      } @else {
-        @if (page() !== 'Database' && page() !== 'System Security' && page() !== 'Permissions') {
-          <div class="search-row">
-            <input
-              aria-label="Search current list"
-              placeholder="Search this list…"
-              [(ngModel)]="search"
-            />
-            @if (page() === 'My Class') {
-              <select aria-label="Filter by teacher" [(ngModel)]="teacher" (change)="performLoad()">
-                <option value="">All teachers</option>
-                @for (r of rows(); track r['class_id']) {
-                  <option [value]="r['faculty_user_id']">
-                    {{ r['teacher'] }} · {{ r['subject'] }}
-                  </option>
-                }
-              </select>
-            }
-          </div>
-        }
-        @if (page() === 'User Accounts') {
-          <section class="card">
-            <h2>Enrollment allow-list</h2>
-            <p>
-              Upload a CSV or XLSX file with
-              <code>school_id,email,first_name,middle_name,last_name,role</code>. Only students
-              whose details match an active roster record can create an account.
-            </p>
-            <p>
-              <a
-                class="download-link"
-                href="/enrollment-template.csv"
-                download="enrollment-template.csv"
-                >↓ Download Excel template (.csv)</a
-              >
-            </p>
-            <label
-              >CSV or Excel file<input
-                type="file"
-                accept=".csv,.xlsx"
-                (change)="uploadRoster($event)"
-            /></label>
-          </section>
-          <div class="stack">
-            @for (r of filtered(); track r['user_id']) {
-              <section class="card">
-                <h3>
-                  {{ r['full_name'] }} <small>{{ r['school_id'] }}</small>
-                </h3>
-                <div class="user-fields">
-                  <label
-                    >Role<select [(ngModel)]="r['role']">
-                      @for (role of roles; track role) {
-                        <option>{{ role }}</option>
-                      }
-                    </select></label
-                  ><label
-                    >Account<select [(ngModel)]="r['account_status']">
-                      <option>Active</option>
-                      <option>Suspended</option>
-                      <option>Inactive</option>
-                    </select></label
-                  ><label
-                    >Verification<select [(ngModel)]="r['verification_status']">
-                      <option>Pending</option>
-                      <option>Verified</option>
-                      <option>Rejected</option>
-                    </select></label
-                  ><label>Department<input [(ngModel)]="r['department']" maxlength="150" /></label
-                  ><label>Office<input [(ngModel)]="r['office']" maxlength="150" /></label>
-                </div>
-                <div class="actions">
-                  <button [disabled]="busy()" (click)="updateUser(r)">Save account</button
-                  ><button
-                    [disabled]="busy() || r['account_status'] === 'Inactive'"
-                    (click)="deleteUser(r)"
-                  >
-                    Delete account
+          } @else if (page() === 'Permissions') {
+            <section class="card table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Role</th>
+                    <th>Permission</th>
+                    <th>Status</th>
+                    <th scope="col"><span class="sr-only">Action</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of rows(); track r['role'] + r['permission']) {
+                    <tr>
+                      <td>{{ roleLabel(r['role']) }}</td>
+                      <td>
+                        <code>{{ r['permission'] }}</code>
+                      </td>
+                      <td>
+                        <span
+                          class="badge"
+                          [attr.data-status]="r['enabled'] ? 'Enabled' : 'Disabled'"
+                          >{{ r['enabled'] ? 'Enabled' : 'Disabled' }}</span
+                        >
+                      </td>
+                      <td>
+                        <button
+                          [disabled]="busy() || r['role'] === 'SystemAdministrator'"
+                          (click)="togglePermission(r)"
+                        >
+                          {{ r['enabled'] ? 'Disable' : 'Enable' }}
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </section>
+          } @else if (page() === 'System Security') {
+            <section class="card">
+              <h2>Security controls</h2>
+              <p>These settings take effect on the next request.</p>
+              @for (r of rows(); track r['setting_key']) {
+                <div class="list-row">
+                  <div>
+                    <h3>
+                      {{
+                        r['setting_key'] === 'posting_enabled'
+                          ? 'Campus posting'
+                          : 'Content interactions'
+                      }}
+                    </h3>
+                    <span
+                      class="badge"
+                      [attr.data-status]="r['setting_value'] === 'true' ? 'Enabled' : 'Disabled'"
+                      >{{ r['setting_value'] === 'true' ? 'Enabled' : 'Disabled' }}</span
+                    >
+                  </div>
+                  <button [disabled]="busy()" (click)="toggleSetting(r)">
+                    {{ r['setting_value'] === 'true' ? 'Disable' : 'Enable' }}
                   </button>
                 </div>
-              </section>
-            }
-          </div>
-        } @else if (page() === 'Enrolled Students') {
-          <section class="card table-wrap">
-            <h2>Enrolled students</h2>
-            <p>Students imported from the enrollment roster, including account creation status.</p>
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>School ID</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Account</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of filtered(); track r['roster_id']) {
-                  <tr>
-                    <td>{{ r['last_name'] }}, {{ r['first_name'] }} {{ r['middle_name'] }}</td>
-                    <td>{{ r['school_id'] }}</td>
-                    <td>{{ r['email'] }}</td>
-                    <td>{{ r['role'] }}</td>
-                    <td>
-                      <span class="badge" [class.badge-warning]="!r['account_created']">{{
-                        r['account_created'] ? r['account_status'] || 'Created' : 'Not created'
-                      }}</span>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="muted">No enrollment records imported.</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </section>
-        } @else if (page() === 'Permissions') {
-          <section class="card table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Role</th>
-                  <th>Permission</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of rows(); track r['role'] + r['permission']) {
-                  <tr>
-                    <td>{{ r['role'] }}</td>
-                    <td>{{ r['permission'] }}</td>
-                    <td>
-                      <span class="badge">{{ r['enabled'] ? 'Enabled' : 'Disabled' }}</span>
-                    </td>
-                    <td>
-                      <button
-                        [disabled]="busy() || r['role'] === 'SystemAdministrator'"
-                        (click)="togglePermission(r)"
-                      >
-                        Toggle
-                      </button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </section>
-        } @else if (page() === 'System Security') {
-          <section class="card">
-            <h2>Security controls</h2>
-            <p>These settings take effect on the next request.</p>
-            @for (r of rows(); track r['setting_key']) {
-              <div class="list-row">
-                <div>
-                  <h3>
-                    {{
-                      r['setting_key'] === 'posting_enabled'
-                        ? 'Campus posting'
-                        : 'Content interactions'
-                    }}
-                  </h3>
-                  <span class="badge">{{
-                    r['setting_value'] === 'true' ? 'Enabled' : 'Disabled'
-                  }}</span>
-                </div>
-                <button [disabled]="busy()" (click)="toggleSetting(r)">Toggle</button>
-              </div>
-            }
-          </section>
-        } @else if (page() === 'Database') {
-          @for (r of rows(); track $index) {
-            <section class="card">
-              <span class="badge">Connected · SQL Server</span>
-              <h2>{{ r['database_name'] }}</h2>
-              <p>
-                {{ r['domain_tables'] }} domain tables · Schema version {{ r['schema_version'] }}
-              </p>
-              <p class="muted">
-                SQL Server {{ r['version'] }} · Manage this database in SQL Server Management
-                Studio.
-              </p>
-            </section>
-          }
-        } @else if (page() === 'Reported Content') {
-          <div class="stack">
-            @for (r of filtered(); track r['report_id']) {
-              <section class="card">
-                <div class="list-row">
-                  <div>
-                    <span class="badge">{{ r['status'] }}</span>
-                    <h3>{{ r['title'] }}</h3>
-                    <p>{{ r['reason'] }} · {{ r['details'] }}</p>
-                  </div>
-                  <button (click)="openForm('resolution', r)">Review</button>
-                </div>
-                <details>
-                  <summary>Resolution history</summary>
-                  @for (h of reportHistory(r); track h['moderation_id']) {
-                    <div class="comment">
-                      <strong>{{ h['resolution_action'] }}</strong>
-                      <p>{{ h['review_notes'] }}</p>
-                      <small>{{ h['reviewed_at'] | date: 'medium' }}</small>
-                    </div>
-                  } @empty {
-                    <p>No resolutions recorded.</p>
-                  }
-                </details>
-              </section>
-            } @empty {
-              <div class="empty card">No content reports to review.</div>
-            }
-          </div>
-        } @else if (page() === 'Campus Info') {
-          <div class="stack">
-            @for (r of filtered(); track r['information_id']) {
-              <section class="card">
-                <span class="badge">{{ r['category'] }} · {{ r['status'] }}</span>
-                <h2>{{ r['title'] }}</h2>
-                <p class="body-copy">{{ r['content'] }}</p>
-                @if (can('official.manage')) {
-                  <div class="actions">
-                    <button (click)="openForm('information', r)">Edit information</button
-                    ><button (click)="history(r)">Revision history</button>
-                  </div>
-                }
-              </section>
-            }
-          </div>
-          @if (revisions().length) {
-            <section class="card revision-list">
-              <h2>Revision history</h2>
-              @for (r of revisions(); track r['revision_id']) {
-                <div class="list-row">
-                  <div>
-                    <h3>{{ r['title'] }}</h3>
-                    <p>{{ r['recorded_at'] | date: 'medium' }} · {{ r['status'] }}</p>
-                    <p>{{ r['content'] }}</p>
-                  </div>
-                  <button [disabled]="busy()" (click)="restoreRevision(r)">Restore revision</button>
-                </div>
               }
             </section>
-          }
-        } @else {
-          <div
-            [class.cards-grid]="
-              page() === 'To Go' || page() === 'My Class' || page() === 'Get to Know'
-            "
-            class="stack"
-          >
-            @for (r of filtered(); track $index) {
-              <article class="card item">
-                <div class="item-main">
-                  <span class="badge">{{
-                    r['category'] ||
-                      r['place_type'] ||
-                      r['role'] ||
-                      (page() === 'My Class'
-                        ? r['enrolled']
-                          ? 'Added class'
-                          : 'Available class'
-                        : kind)
-                  }}</span>
-                  <h2>{{ rowTitle(r) }}</h2>
-                  <p>
-                    {{
-                      r['author_name'] ||
-                        r['teacher'] ||
-                        r['department'] ||
-                        r['office'] ||
-                        r['location']
-                    }}
-                  </p>
-                  @if (r['organization_name']) {
-                    <p>{{ r['organization_name'] }}</p>
-                  }
-                  @if (page() === 'Get to Know') {
-                    <p>{{ r['subjects'] }}</p>
-                    <p>{{ r['organizations'] }}</p>
-                  }
-                  @if (page() === 'My Class') {
-                    <p>{{ r['section'] }} · {{ r['schedule'] }}</p>
-                    <p>{{ r['update_count'] }} updates</p>
-                  }
-                  @if (page() === 'To Go' && kind === 'events') {
-                    <p>{{ r['start_datetime'] | date: 'medium' }}</p>
-                  }
+          } @else if (page() === 'Database') {
+            @for (r of rows(); track $index) {
+              <section class="card database-card">
+                <div class="user-heading">
+                  <span class="page-icon"><app-ui-icon name="Database" /></span>
+                  <div>
+                    <span class="badge">Connected</span>
+                    <h2>{{ r['database_name'] }}</h2>
+                  </div>
                 </div>
-                <div class="actions">
-                  @if (page() === 'My Class') {
-                    @if (can('classes.enroll')) {
-                      <button [disabled]="r['enrolled'] || busy()" (click)="enroll(r)">
-                        {{ r['enrolled'] ? 'Added' : 'Add class' }}
-                      </button>
-                    }
-                    @if (can('classes.publish') && r['faculty_user_id'] === account()!['user_id']) {
-                      <button (click)="openForm('update', r)">Publish update</button>
-                    }
-                  } @else if (page() !== 'Get to Know') {
-                    <button (click)="open(r)">View details →</button>
-                    @if (page() === 'Announcements' && can('official.manage')) {
-                      <button [disabled]="busy()" (click)="announcementStatus(r)">
-                        {{ r['status'] === 'Published' ? 'Deactivate' : 'Restore' }}
-                      </button>
-                    }
-                  }
-                </div>
-              </article>
-            } @empty {
-              <section class="card empty">
-                <h2>Nothing here yet</h2>
-                <p>New content will appear here when it is available.</p>
+                <dl class="account-facts">
+                  <div>
+                    <dt>Domain tables</dt>
+                    <dd>{{ r['domain_tables'] }}</dd>
+                  </div>
+                  <div>
+                    <dt>Schema version</dt>
+                    <dd>{{ r['schema_version'] }}</dd>
+                  </div>
+                  <div>
+                    <dt>SQL Server version</dt>
+                    <dd>{{ r['version'] }}</dd>
+                  </div>
+                </dl>
               </section>
             }
-          </div>
-        }
-      }
-      @if (form() === 'logout') {
-        <div class="modal-backdrop">
-          <section class="card modal">
-            <h2>Log out of SK-SUbong?</h2>
-            <p>You will return to the school sign-in page.</p>
-            <div class="actions">
-              <button (click)="form.set('')">Cancel</button
-              ><button class="primary" [disabled]="busy()" (click)="logout()">Log out</button>
+          } @else if (page() === 'Reported Content') {
+            <div class="stack">
+              @for (r of filtered(); track r['report_id']) {
+                <section class="card">
+                  <div class="list-row">
+                    <div>
+                      <span class="badge" [attr.data-status]="r['status']">{{ r['status'] }}</span>
+                      <h3>{{ r['title'] }}</h3>
+                      <p>{{ r['reason'] }} · {{ r['details'] }}</p>
+                    </div>
+                    <button (click)="openForm('resolution', r)">Review</button>
+                  </div>
+                  <details>
+                    <summary>Resolution history</summary>
+                    @for (h of reportHistory(r); track h['moderation_id']) {
+                      <div class="comment">
+                        <strong>{{ h['resolution_action'] }}</strong>
+                        <p>{{ h['review_notes'] }}</p>
+                        <small>{{ h['reviewed_at'] | relativeTime }}</small>
+                      </div>
+                    } @empty {
+                      <p>No resolutions recorded.</p>
+                    }
+                  </details>
+                </section>
+              } @empty {
+                <ng-container *ngTemplateOutlet="emptyState" />
+              }
             </div>
+          } @else if (page() === 'Campus Info') {
+            <div class="stack">
+              @for (r of filtered(); track r['information_id']) {
+                <section class="card item information-card">
+                  <div class="information-card-header">
+                    <span class="badge">{{ r['category'] }}</span>
+                    <span class="information-status">{{ r['status'] }}</span>
+                  </div>
+                  <h2>{{ r['title'] }}</h2>
+                  <p class="information-updated">Updated {{ r['updated_at'] | relativeTime }}</p>
+                  <app-image-gallery [images]="r['images'] ?? []" />
+                  <p class="body-copy">{{ r['content'] }}</p>
+                  @if (can('official.manage')) {
+                    <div class="actions">
+                      <button (click)="openForm('information', r)">Edit information</button
+                      ><button (click)="history(r)">Revision history</button>
+                      <button
+                        class="danger"
+                        [disabled]="r['status'] === 'Inactive'"
+                        (click)="deleteContent('/admin/information/' + r['information_id'], r)"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  }
+                </section>
+              } @empty {
+                <ng-container *ngTemplateOutlet="emptyState" />
+              }
+            </div>
+            @if (revisions().length) {
+              <section class="card revision-list">
+                <h2>Revision history</h2>
+                @for (r of revisions(); track r['revision_id']) {
+                  <div class="list-row">
+                    <div>
+                      <h3>{{ r['title'] }}</h3>
+                      <p>{{ r['recorded_at'] | relativeTime }} · {{ r['status'] }}</p>
+                      <p>{{ r['content'] }}</p>
+                    </div>
+                    <button [disabled]="busy()" (click)="restoreRevision(r)">
+                      Restore revision
+                    </button>
+                  </div>
+                }
+              </section>
+            }
+          } @else {
+            <div [class.feed-layout]="isFeed()">
+              <div
+                [class.cards-grid]="
+                  isExplore() || page() === 'My Class' || page() === 'Get to Know'
+                "
+                [class.directory-grid]="page() === 'Get to Know'"
+                [class.to-go-grid]="isExplore()"
+                [class.reading-list]="page() === 'Announcements' || page() === 'Saved Items'"
+                class="stack"
+              >
+                @let results = filtered();
+                @for (r of isFeed() ? results.slice(0, visibleFeedCount()) : results; track rowKey(r)) {
+                  @if (isFeed() && ['posts', 'places', 'events'].includes(r['kind'])) {
+                    <app-social-post [post]="r" (profile)="openProfile($event)"
+                      (edit)="openForm(r['kind'] === 'places' ? 'place' : 'edit-post', r)" (remove)="deletePost(r)"
+                      (report)="report(r['kind'], r)" (save)="saveBookmark(true, r)" />
+                  } @else {
+                    <article class="card item" [class.directory-card]="page() === 'Get to Know'" (click)="page() === 'Get to Know' && r['user_id'] ? openProfile(r['user_id']) : null">
+                      <div class="item-main">
+                        @if (page() === 'Get to Know') {
+                          <span class="directory-avatar" aria-hidden="true">
+                            @if (r['profile_picture']) {
+                              <img [src]="r['profile_picture']" alt="" loading="lazy" />
+                            } @else {
+                              {{ rowTitle(r).slice(0, 1) }}
+                            }
+                          </span>
+                        }
+                        <span class="badge">{{
+                          r['category'] ||
+                            r['place_type'] ||
+                            r['role'] ||
+                            (page() === 'My Class'
+                              ? r['enrolled']
+                                ? 'Added class'
+                                : 'Available class'
+                              : r['kind'] === 'updates'
+                                ? 'Class update'
+                                : (kind | titlecase))
+                        }}</span>
+                        @if (page() !== 'Announcements' && !(isExplore() && kind === 'places') && r['kind'] !== 'updates') {
+                          <h2>{{ rowTitle(r) }}</h2>
+                        }
+                        @if (
+                          r['author_name'] ||
+                            r['teacher'] ||
+                            r['department'] ||
+                            r['office'] ||
+                            r['location'];
+                          as byline
+                        ) {
+                          <p class="item-meta">{{ byline }}</p>
+                        }
+                        @if (page() === 'Announcements') {
+                          <p class="muted">
+                            {{ r['published_at'] | relativeTime }} · {{ r['audience'] }}
+                            @if (r['review_status']) { · {{ r['review_status'] }} }
+                          </p>
+                          <p class="body-copy">{{ combinedText(r) }}</p>
+                        }
+                        @if (page() === 'Home' && r['kind'] === 'updates') {
+                          <p class="muted">{{ r['created_at'] | relativeTime }}</p>
+                          <p class="body-copy">{{ combinedText(r) }}</p>
+                        }
+                        @if (r['organization_name']) {
+                          <p>{{ r['organization_name'] }}</p>
+                        }
+                        @if (page() === 'Get to Know') {
+                          @if (r['subjects']) {
+                            <p>{{ r['subjects'] }}</p>
+                          }
+                          @if (r['organizations']) {
+                            <p>{{ r['organizations'] }}</p>
+                          }
+                          @if (r['description'] || r['bio']; as bio) {
+                            <p class="body-copy">{{ bio }}</p>
+                          }
+                          @if (r['updated_at']) {
+                            <p class="muted">Updated {{ r['updated_at'] | relativeTime }}</p>
+                          }
+                        }
+                        <app-image-gallery [images]="r['images'] ?? []" />
+                        @if (isExplore()) {
+                          @if (r['business_name']) { <p class="muted">Business: {{ r['business_name'] }}</p> }
+                          @if (r['created_at']) {
+                            <p class="muted">{{ r['created_at'] | relativeTime }}</p>
+                          }
+                          <p class="body-copy">{{ r['description'] }}</p>
+                        }
+                        @if (page() === 'My Class') {
+                          <p>{{ r['section'] }} · {{ r['schedule'] }}</p>
+                          @if (r['enrolled'] && !r['meetings']?.length) {
+                            <p class="muted">No upcoming class status has been posted yet.</p>
+                          }
+                          @for (meeting of r['meetings']; track meeting.date) {
+                            <div class="class-meeting" [attr.data-status]="meeting.status">
+                              <strong>Class is {{ meeting.status.toLowerCase() }}</strong>
+                              <time [attr.datetime]="meeting.date">{{
+                                meeting.date | date: 'longDate' : 'UTC'
+                              }}</time>
+                              @if (meeting.rescheduled_at) {
+                                <p>New schedule: {{ meeting.rescheduled_at | date: 'medium' : '+0800' }} PHT</p>
+                              }
+                              @if (meeting.instructions) {
+                                <p>{{ meeting.instructions }}</p>
+                              }
+                            </div>
+                          }
+                          @for (update of r['updates']; track update.id) {
+                            <div class="comment">
+                              <small>{{ update.created_at | relativeTime }}</small>
+                              <p class="body-copy">{{ combinedText(update) }}</p>
+                            </div>
+                          }
+                        }
+                        @if (isExplore() && kind === 'events') {
+                          <p class="event-time">
+                            <app-ui-icon name="calendar" />
+                            <span>
+                              {{ absoluteTime(r['start_datetime']) | date: 'medium' }} –
+                              {{ absoluteTime(r['end_datetime']) | date: 'medium' }}
+                            </span>
+                          </p>
+                        }
+                      </div>
+                      @if (isExplore()) {
+                        <app-content-interactions
+                          [kind]="kind"
+                          [contentId]="id(r)"
+                          [businessId]="r['business_id'] ?? null"
+                          [ratings]="!!r['business_id']"
+                        />
+                      }
+                      <div class="actions">
+                        @if (isExplore()) {
+                          <button type="button" (click)="open(r)">View details</button>
+                          <details #listingMenu class="post-options">
+                            <summary aria-label="Listing options">⋯</summary>
+                            <div class="option-menu" (click)="listingMenu.open = false">
+                              @if (r['can_manage']) {
+                                <button
+                                  (click)="openForm(kind === 'places' ? 'place' : 'event', r)"
+                                >
+                                  Edit
+                                </button>
+                              }
+                              @if (r['can_delete']) {
+                                <button
+                                  class="danger"
+                                  (click)="
+                                    deleteContent(
+                                      (kind === 'places' ? '/admin/places/' : '/events/') + id(r),
+                                      r
+                                    )
+                                  "
+                                >
+                                  Delete
+                                </button>
+                              }
+                              @if (!r['can_manage'] && !r['can_delete']) {
+                                <button (click)="report(kind, r)">Report</button>
+                              }
+                              <button (click)="saveBookmark(true, { kind, id: id(r) })">
+                                Save item
+                              </button>
+                            </div>
+                          </details>
+                        } @else if (
+                          page() === 'Get to Know' && r['directory_id'] && can('official.manage')
+                        ) {
+                          <button (click)="openForm('directory', r)">Edit</button>
+                          <button
+                            class="danger"
+                            (click)="deleteContent('/admin/directory/' + r['directory_id'], r)"
+                          >
+                            Delete
+                          </button>
+                        } @else if (page() === 'My Class') {
+                          @if (can('classes.enroll')) {
+                            <button [disabled]="r['enrolled'] || busy()" (click)="enroll(r)">
+                              {{ r['enrolled'] ? 'Added' : 'Add class' }}
+                            </button>
+                          }
+                          @if (
+                            can('classes.publish') && r['faculty_user_id'] === account()!['user_id']
+                          ) {
+                            <button class="primary" (click)="openForm('update', r)">
+                              Publish class update
+                            </button>
+                            <button
+                              (click)="
+                                openForm('meeting-status', {
+                                  class_id: r['class_id'],
+                                  date: todayForCampus(),
+                                  status: 'Scheduled',
+                                })
+                              "
+                            >
+                              Post today's class status
+                            </button>
+                          }
+                        } @else if (page() !== 'Get to Know' && page() !== 'Announcements') {
+                          <button (click)="open(r)">View details →</button>
+                        } @else if (page() === 'Announcements' && can('official.manage')) {
+                          @if (r['review_status'] === 'Pending') {
+                            <button class="primary" [disabled]="busy()" (click)="reviewAnnouncement(r, 'Approved')">Approve and publish</button>
+                            <button class="danger" [disabled]="busy()" (click)="reviewAnnouncement(r, 'Rejected')">Reject</button>
+                          } @else if (r['review_status'] !== 'Rejected') {
+                            <button (click)="openForm('announcement', r)">Edit announcement</button>
+                            <button
+                            [class.danger]="r['status'] === 'Published'"
+                            [disabled]="busy()"
+                            (click)="announcementStatus(r)"
+                          >
+                            {{ r['status'] === 'Published' ? 'Delete announcement' : 'Restore' }}
+                            </button>
+                          }
+                        } @else if (page() === 'Announcements' && account()?.role === 'SystemAdministrator' && r['can_delete']) {
+                          <button
+                            class="danger"
+                            [disabled]="busy()"
+                            (click)="announcementStatus(r)"
+                          >
+                            Delete announcement
+                          </button>
+                        }
+                      </div>
+                    </article>
+                  }
+                } @empty {
+                  <ng-container *ngTemplateOutlet="emptyState" />
+                }
+                @if (isFeed() && results.length > visibleFeedCount()) {
+                  <button type="button" (click)="showMorePosts()">Show more posts</button>
+                }
+              </div>
+            </div>
+          }
+        }
+        <ng-template #emptyState>
+          <section class="card empty">
+            <span class="page-icon"><app-ui-icon [name]="search ? 'search' : page()" /></span>
+            <h2>{{ emptyMessage() }}</h2>
+            @if (hasFilters()) {
+              <button type="button" (click)="clearFilters()">Clear filters</button>
+            } @else if (page() === 'My Class') {
+              <p>{{ can('classes.publish') ? 'Create a class to start sharing updates.' : 'Classes appear here when instructors publish them.' }}</p>
+            } @else if (page() === 'Saved Items') {
+              <p>Items you save will appear here.</p>
+            }
           </section>
-        </div>
-      }
-    </main>
+        </ng-template>
+        <dialog #logoutDialog class="card modal" aria-labelledby="logout-heading">
+          <h2 id="logout-heading">Log out of SK-SUbong?</h2>
+          <p>You will return to the school sign-in page.</p>
+          <div class="actions">
+            <button type="button" (click)="logoutDialog.close()" autofocus>Cancel</button>
+            <button
+              type="button"
+              class="primary"
+              [disabled]="busy()"
+              (click)="logoutDialog.close(); logout()"
+            >
+              Log out
+            </button>
+          </div>
+        </dialog>
+        <dialog #userChangeDialog class="card modal user-change-dialog" aria-labelledby="user-change-heading">
+          @if (pendingUserChange(); as changedUser) {
+            <h2 id="user-change-heading">Confirm account changes</h2>
+            <p>Save the changes for <strong>{{ changedUser['full_name'] }}</strong>?</p>
+            <dl class="change-summary">
+              <div><dt>Role</dt><dd>{{ roleLabel(changedUser['role']) }}</dd></div>
+              <div><dt>Account</dt><dd>{{ changedUser['account_status'] }}</dd></div>
+              <div><dt>Verification</dt><dd>{{ changedUser['verification_status'] }}</dd></div>
+              <div><dt>Email</dt><dd>{{ changedUser['email'] }}</dd></div>
+              @if (changedUser['new_password']) {
+                <div><dt>Password</dt><dd>Will be reset</dd></div>
+              }
+              @if (changedUser['role'] === 'BusinessOwner') {
+                <div><dt>Business names</dt><dd>{{ changedUser['business_names_text'] || 'None' }}</dd></div>
+              }
+            </dl>
+            <div class="actions">
+              <button type="button" (click)="closeUserChangeDialog()">Cancel</button>
+              <button type="button" class="primary" [disabled]="busy()" (click)="confirmUserChange()">Confirm changes</button>
+            </div>
+          }
+        </dialog>
+      </main>
+    </div>
   </div>
-</div>
+}

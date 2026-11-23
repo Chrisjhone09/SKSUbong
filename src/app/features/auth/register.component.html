@@ -1,60 +1,162 @@
-<main class="signin">
+<main class="signin registration-page">
   <section class="brand-panel">
-    <div class="brand"><span class="logo">SK</span> SK-SUbong</div>
-    <div class="welcome">
-      <p class="eyebrow">JOIN YOUR CAMPUS COMMUNITY</p>
-      <h1>Create your<br />school account.</h1>
-      <p>
-        Use your enrolled school ID, name, and email exactly as they appear in the current
-        enrollment list.
-      </p>
+    <div class="brand">
+      <span class="logo" aria-hidden="true">SK</span
+      ><span>SK-SUbong<small>Campus portal</small></span>
     </div>
-    <small>SK-SUbong · Information Management System</small>
+    <div class="welcome">
+      <p class="auth-display">Your campus.<br />Connected.</p>
+      <p>Keep up with classes, discover campus events, and find official school updates.</p>
+    </div>
   </section>
   <section class="login-panel">
-    <form (ngSubmit)="register()">
-      <span class="eyebrow">NEW SCHOOL ACCOUNT</span>
-      <h2>Register</h2>
-      <p>Enter your credentials to request access.</p>
-      <div class="form-grid">
+    <form
+      class="auth-form"
+      [class.register-form]="!challenge()"
+      (ngSubmit)="verified() ? null : challenge() ? verify() : register()"
+    >
+      <h1>
+        {{
+          verified() ? 'Email verified' : challenge() ? 'Verify your email' : role ? 'Create ' + roleLabel + ' account' : 'Choose account type'
+        }}
+      </h1>
+      @if (!role) {
+        <p class="form-intro">Choose the registration page for your role.</p>
+        <div class="stack">
+          <a class="button-link" routerLink="/register/student">Student</a>
+          <a class="button-link" routerLink="/register/faculty">Faculty</a>
+          <a class="button-link" routerLink="/register/staff">Staff</a>
+          <a class="button-link" routerLink="/register/business">Business owner</a>
+        </div>
+      } @else if (!challenge()) {
+        <p class="form-intro">{{ role === 'BusinessOwner' ? 'Use your email address and list your businesses.' : role === 'Student' ? 'Use your school ID and @sksu.edu.ph email address.' : 'Use your @sksu.edu.ph email address.' }}</p>
+        <div class="form-grid">
+          <label
+            >First name<input
+              name="firstName"
+              [(ngModel)]="firstName"
+              autocomplete="given-name"
+              required
+              maxlength="80" /></label
+          ><label
+            >Middle name <span class="field-optional">(optional)</span
+            ><input
+              name="middleName"
+              [(ngModel)]="middleName"
+              maxlength="80"
+              autocomplete="additional-name"
+          /></label>
+        </div>
+        <div class="form-grid">
+          <label
+            >Last name<input
+              name="lastName"
+              [(ngModel)]="lastName"
+              required
+              maxlength="80"
+              autocomplete="family-name"
+          /></label>
+          @if (role === 'Student') { <label
+            >School ID<input name="schoolId" [(ngModel)]="schoolId" required maxlength="32"
+          /></label> }
+        </div>
         <label
-          >First name<input
-            name="firstName"
-            [(ngModel)]="firstName"
+          >{{ role === 'BusinessOwner' ? 'Email' : 'School email' }}<input
+            name="email"
+            type="email"
+            [(ngModel)]="email"
             required
-            maxlength="80" /></label
-        ><label
-          >Middle name<input name="middleName" [(ngModel)]="middleName" maxlength="80"
+            maxlength="254"
+            autocomplete="email"
         /></label>
-      </div>
-      <label
-        >Last name<input name="lastName" [(ngModel)]="lastName" required maxlength="80"
-      /></label>
-      <label
-        >Student / staff ID<input name="schoolId" [(ngModel)]="schoolId" required maxlength="32"
-      /></label>
-      <label
-        >Email<input name="email" type="email" [(ngModel)]="email" required maxlength="254"
-      /></label>
-      <label
-        >Password<input
-          name="password"
-          type="password"
-          [(ngModel)]="password"
-          required
-          minlength="12"
-          autocomplete="new-password"
-      /></label>
+        @if (role === 'BusinessOwner') {
+          <div class="stack">
+            <strong>Business names</strong>
+            @for (name of businessNames; track $index; let i = $index) {
+              <label>Business {{ i + 1 }}<input [name]="'business' + i" [(ngModel)]="businessNames[i]" required maxlength="150" /></label>
+              @if (businessNames.length > 1) { <button type="button" (click)="removeBusinessName(i)">Remove</button> }
+            }
+            <button type="button" (click)="addBusinessName()">+ Add another business</button>
+          </div>
+        }
+        <label>Profile picture <span class="field-optional">(optional)</span>
+          <input type="file" accept="image/jpeg,image/png" (change)="chooseImage($event)" />
+        </label>
+        @if (imagePreview) {
+          <img class="registration-picture-preview" [src]="imagePreview" alt="Your selected profile picture" />
+        }
+        <div class="password-field">
+          <label for="register-password">Password</label>
+          <div class="password-control">
+            <input
+              id="register-password"
+              name="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              [(ngModel)]="password"
+              required
+              minlength="12"
+              maxlength="128"
+              autocomplete="new-password"
+              aria-describedby="password-help"
+            />
+            <button type="button" (click)="showPassword.set(!showPassword())">
+              {{ showPassword() ? 'Hide' : 'Show' }}<span class="sr-only"> password</span>
+            </button>
+          </div>
+          <small id="password-help">Use at least 12 characters.</small>
+        </div>
+      } @else if (!verified()) {
+        <p class="form-intro">
+          Enter the 6-digit code sent to <strong>{{ email }}</strong>.
+        </p>
+        <label
+          >Verification code
+          <input
+            name="code"
+            [(ngModel)]="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            required
+            minlength="6"
+            maxlength="6"
+            pattern="[0-9]{6}"
+            class="verification-code"
+          />
+        </label>
+      }
       @if (error()) {
         <div class="alert error" role="alert">{{ error() }}</div>
       }
       @if (notice()) {
         <div class="alert success" role="status">{{ notice() }}</div>
       }
-      <button class="primary full" [disabled]="busy()">
-        {{ busy() ? 'Submitting…' : 'Create account' }}
-      </button>
-      <small>Already registered? <a routerLink="/sign-in">Sign in</a></small>
+      @if (!verified() && role) {
+        <button class="primary full" [disabled]="busy()">
+          {{ busy() ? 'Submitting…' : challenge() ? 'Verify email' : 'Create account' }}
+        </button>
+        @if (challenge()) {
+          <div class="actions auth-actions">
+            <button type="button" [disabled]="busy() || resendSeconds() > 0" (click)="verify(true)">
+              {{ resendSeconds() ? 'Resend in ' + resendSeconds() + 's' : 'Resend code' }}
+            </button>
+            <button
+              type="button"
+              [disabled]="busy()"
+              (click)="challenge.set(''); error.set(''); notice.set('')"
+            >
+              Start again
+            </button>
+          </div>
+        }
+      } @else if (verified()) {
+        <p class="form-intro">
+          {{ role === 'Student' ? 'Your email is verified. You can now sign in.' : 'Your email is verified. A system administrator will review your account before you can sign in.' }}
+        </p>
+        <a class="button-link primary full" routerLink="/sign-in">Return to sign in</a>
+      }
+      @if (!verified()) {
+        <div class="auth-footer">Already registered? <a routerLink="/sign-in">Sign in</a></div>
+      }
     </form>
   </section>
 </main>

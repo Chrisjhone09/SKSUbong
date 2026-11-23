@@ -1,0 +1,65 @@
+@if (post(); as r) {
+  <article class="card social-post">
+  <div class="profile-heading">
+    <span class="avatar" [class.profile-link-avatar]="!!r['author_user_id']" (click)="r['author_user_id'] ? profile.emit(r['author_user_id']) : null">
+      @if (r['profile_picture']) {
+        <img [src]="r['profile_picture']" alt="" />
+      } @else {
+        {{ (r['author_name'] || '?').slice(0, 1) }}
+      }
+    </span>
+    <div>
+    @if (r['author_user_id'] || r['user_id']) {
+      <button class="comment-author" (click)="profile.emit(r['author_user_id'] || r['user_id'])">
+        <strong>{{ r['author_name'] }}</strong>
+      </button>
+    } @else {
+      <strong>{{ r['author_name'] }}</strong>
+    }
+      <p class="muted">
+        {{ r['created_at'] | relativeTime }} · {{ r['category'] }}
+      </p>
+    </div>
+    <details #postMenu class="post-options">
+      <summary aria-label="Post options">⋯</summary>
+      <div class="option-menu" (click)="postMenu.open = false">
+        @if (r['can_manage']) {
+          <button (click)="edit.emit()">Edit {{ r['kind'] === 'places' ? 'place' : 'post' }}</button>
+        }
+        @if (r['can_delete']) {
+          <button class="danger" (click)="remove.emit()">Delete {{ r['kind'] === 'places' ? 'place' : 'post' }}</button>
+        }
+        @if (!r['can_manage'] && !r['can_delete']) {
+          <button (click)="report.emit()">Report post</button>
+        }
+        <button (click)="save.emit()">Save post</button>
+      </div>
+    </details>
+  </div>
+  @if (r['internal_author']) {
+    <p class="muted">Anonymous author: {{ r['internal_author'] }} · Visible to system administrators</p>
+  }
+  @if (r['kind'] === 'events') {
+    <h2>{{ r['title'] }}</h2>
+    <p class="muted">{{ r['start_datetime'] | date:'medium':'+0800' }} PHT · {{ r['location'] }}</p>
+  }
+  @if (r['business_name'] || r['place_name']) {
+    <div class="business-meta">
+      <strong>{{ r['business_name'] || r['place_name'] }}</strong>
+      @if (r['average_rating'] != null) {
+        <span>★ {{ r['average_rating'] | number:'1.1-1' }} <small>({{ r['rating_count'] ?? 0 }})</small></span>
+      }
+    </div>
+  }
+  @if (r['content']) {
+    <p class="body-copy">{{ r['content'] }}</p>
+  }
+  <app-image-gallery [images]="r['images'] ?? []" />
+  <app-content-interactions
+    [kind]="r['kind']"
+    [contentId]="r['id']"
+    [businessId]="r['business_id'] ?? null"
+    [ratings]="!!r['business_id']"
+  />
+  </article>
+}
