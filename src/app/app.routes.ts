@@ -22,6 +22,20 @@ export const routes: Routes = [
     title: 'Register · SK-SUbong',
   },
   {
+    path: 'workspace/Profile/:id',
+    data: { page: 'Profile' },
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/workspace/workspace-page.component').then(component => component.WorkspacePage),
+    title: 'Profile · SK-SUbong',
+  },
+  {
+    path: 'workspace/Post/:id',
+    data: { page: 'Post' },
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/workspace/workspace-page.component').then(component => component.WorkspacePage),
+    title: 'Post · SK-SUbong',
+  },
+  {
     path: 'workspace/:page',
     canActivate: [authGuard],
     loadComponent: () =>

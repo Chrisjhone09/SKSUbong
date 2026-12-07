@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -15,7 +15,20 @@ interface Interactions {
     recommendation_count: number;
   } | null;
   mine: { interaction_type: string; rating: number | null }[];
-  comments: { interaction_id: number; parent_interaction_id: number | null; user_id: number; full_name: string; profile_picture?: string | null; comment: string; created_at: string; edited_at?: string | null; can_edit: boolean }[];
+  comments: CommentEntry[];
+}
+
+interface CommentEntry {
+  interaction_id: number;
+  parent_interaction_id?: number | null;
+  user_id?: number | null;
+  full_name: string;
+  profile_picture?: string | null;
+  internal_author?: string | null;
+  comment: string;
+  created_at: string;
+  edited_at?: string | null;
+  can_edit?: boolean;
 }
 
 @Component({
@@ -44,7 +57,7 @@ interface Interactions {
       <button
         type="button"
         [attr.aria-expanded]="showComments()"
-        (click)="showComments.set(!showComments())"
+        (click)="toggleComments()"
       >
         Comments ({{ data()?.comments?.length ?? 0 }})
       </button>
@@ -77,75 +90,94 @@ interface Interactions {
         </div>
         <span class="muted">Be respectful and helpful.</span>
       </div>
-      @for (entry of topLevelComments(); track entry.interaction_id) {
-        <article class="comment" [class.reply-comment]="entry.parent_interaction_id">
+      @for (row of thread(); track row.entry.interaction_id) {
+        @let entry = row.entry;
+        <article class="comment" [style.margin-inline-start.rem]="row.indent">
           <div class="comment-main">
-            <button type="button" class="comment-avatar" (click)="openProfile(entry.user_id)" [attr.aria-label]="'Open ' + entry.full_name + ' profile'">
-              @if (entry.profile_picture) { <img [src]="entry.profile_picture" alt="" /> } @else { {{ entry.full_name.slice(0, 1) }} }
-            </button>
+            @if (entry.user_id; as userId) {
+              <button type="button" class="comment-avatar" (click)="openProfile(userId)"
+                [attr.aria-label]="'Open ' + entry.full_name + ' profile'">
+                @if (entry.profile_picture) {
+                  <img [src]="entry.profile_picture" alt="" />
+                } @else {
+                  {{ entry.full_name.slice(0, 1) }}
+                }
+              </button>
+            } @else {
+              <span class="comment-avatar" aria-hidden="true">{{ entry.full_name.slice(0, 1) }}</span>
+            }
             <div class="comment-body">
               <div class="comment-meta">
-                <button type="button" class="comment-author" (click)="openProfile(entry.user_id)">
+                @if (entry.user_id; as userId) {
+                  <button type="button" class="comment-author" (click)="openProfile(userId)">
+                    <strong>{{ entry.full_name }}</strong>
+                  </button>
+                } @else {
                   <strong>{{ entry.full_name }}</strong>
-                </button>
+                }
                 @if (entry.can_edit) { <span class="comment-you">You</span> }
                 <small>{{ entry.created_at | relativeTime }} @if (entry.edited_at) { · edited }</small>
               </div>
+              @if (entry.internal_author) { <small>Author: {{ entry.internal_author }} · System administrators only</small> }
               <p>{{ entry.comment }}</p>
             </div>
           </div>
-          <div class="comment-actions">
-            @if (kind() === 'posts') {
-              <button type="button" (click)="replyTo.set(entry.interaction_id)">Reply</button>
-              @if (entry.can_edit) { <button type="button" (click)="startEdit(entry)">Edit</button> }
-            }
-            <button type="button" (click)="report(entry)">Report</button>
-          </div>
+          @if (kind() === 'posts') {
+            <div class="comment-actions">
+              <button type="button" (click)="startReply(entry)">Reply</button>
+              @if (entry.can_edit) {
+                <button type="button" (click)="startEdit(entry)">Edit</button>
+                <button type="button" [disabled]="busy()" (click)="remove(entry)">Delete</button>
+              } @else {
+                <button type="button" [disabled]="busy()" (click)="report(entry)">Report</button>
+              }
+            </div>
+          }
           @if (replyTo() === entry.interaction_id) {
             <form class="comment-form nested-form" (ngSubmit)="submitReply(entry.interaction_id)">
-              <span class="replying-to">Replying to {{ entry.full_name }}</span>
-              <textarea name="reply" [(ngModel)]="replyText" rows="2" maxlength="2000" placeholder="Write a reply…"></textarea>
-              <div class="comment-form-actions"><button type="button" (click)="cancelReply()">Cancel</button><button class="primary" type="submit" [disabled]="busy() || !replyText.trim()">Reply</button></div>
+              <label class="replying-to" [attr.for]="'reply-' + entry.interaction_id">Replying to {{ entry.full_name }}</label>
+              <textarea name="reply" [id]="'reply-' + entry.interaction_id" [(ngModel)]="replyText"
+                rows="2" maxlength="2000" placeholder="Write a reply…"></textarea>
+              <div class="comment-form-actions">
+                <select name="replyPrivacy" [(ngModel)]="replyAnonymous" aria-label="Reply visibility">
+                  <option [ngValue]="false">Public</option>
+                  <option [ngValue]="true">Anonymous</option>
+                </select>
+                <button type="button" (click)="cancelReply()">Cancel</button>
+                <button class="primary" type="submit" [disabled]="busy() || !replyText.trim()">Reply</button>
+              </div>
             </form>
           }
           @if (editingId() === entry.interaction_id) {
             <form class="comment-form nested-form" (ngSubmit)="saveEdit(entry)">
-              <textarea name="edit" [(ngModel)]="editText" rows="2" maxlength="2000"></textarea>
-              <button type="submit" [disabled]="busy() || !editText.trim()">Save edit</button>
-            </form>
-          }
-          @for (reply of replies(entry.interaction_id); track reply.interaction_id) {
-            <article class="comment reply-comment">
-              <div class="comment-main">
-                <button type="button" class="comment-avatar" (click)="openProfile(reply.user_id)" [attr.aria-label]="'Open ' + reply.full_name + ' profile'">
-                  @if (reply.profile_picture) { <img [src]="reply.profile_picture" alt="" /> } @else { {{ reply.full_name.slice(0, 1) }} }
-                </button>
-                <div class="comment-body">
-                  <div class="comment-meta"><button type="button" class="comment-author" (click)="openProfile(reply.user_id)"><strong>{{ reply.full_name }}</strong></button>@if (reply.can_edit) { <span class="comment-you">You</span> }<small>{{ reply.created_at | relativeTime }} @if (reply.edited_at) { · edited }</small></div>
-                  <p>{{ reply.comment }}</p>
-                </div>
+              <textarea name="edit" aria-label="Edit comment" [(ngModel)]="editText" rows="2" maxlength="2000"></textarea>
+              <div class="comment-form-actions">
+                <button type="button" (click)="editingId.set(null)">Cancel</button>
+                <button type="submit" [disabled]="busy() || !editText.trim()">Save edit</button>
               </div>
-              <div class="comment-actions"><button type="button" (click)="replyTo.set(reply.interaction_id)">Reply</button>@if (reply.can_edit) { <button type="button" (click)="startEdit(reply)">Edit</button> }<button type="button" (click)="report(reply)">Report</button></div>
-              @if (replyTo() === reply.interaction_id) { <form class="comment-form nested-form" (ngSubmit)="submitReply(reply.interaction_id)"><span class="replying-to">Replying to {{ reply.full_name }}</span><textarea name="nestedReply" [(ngModel)]="replyText" rows="2" maxlength="2000" placeholder="Write a reply…"></textarea><div class="comment-form-actions"><button type="button" (click)="cancelReply()">Cancel</button><button class="primary" type="submit" [disabled]="busy() || !replyText.trim()">Reply</button></div></form> }
-              @if (editingId() === reply.interaction_id) { <form class="comment-form nested-form" (ngSubmit)="saveEdit(reply)"><textarea name="nestedEdit" [(ngModel)]="editText" rows="2" maxlength="2000"></textarea><button class="primary" type="submit" [disabled]="busy() || !editText.trim()">Save edit</button></form> }
-            </article>
+            </form>
           }
         </article>
       } @empty {
-        <p class="muted">No comments yet. Be the first to comment.</p>
+        @if (data()) { <p class="muted">No comments yet. Be the first to comment.</p> }
       }
     }
-      <form class="comment-form" (ngSubmit)="submit('Comment')">
-        <textarea
-          name="comment"
-          [(ngModel)]="comment"
-          rows="2"
-          maxlength="2000"
-          placeholder="Write a comment…"
-          aria-label="Comment"
-        ></textarea>
+    <form class="comment-form" (ngSubmit)="submit('Comment')">
+      <textarea name="comment" [(ngModel)]="comment" rows="2" maxlength="2000"
+        placeholder="Write a comment…" aria-label="Comment"></textarea>
+      <div class="comment-form-actions">
+        @if (kind() === 'posts') {
+          <select name="commentPrivacy" [(ngModel)]="commentAnonymous" aria-label="Comment visibility">
+            <option [ngValue]="false">Public</option>
+            <option [ngValue]="true">Anonymous</option>
+          </select>
+        }
         <button type="submit" [disabled]="busy() || !comment.trim()">Comment</button>
-      </form>
+      </div>
+    </form>
+    @if (notice()) {
+      <p class="muted" role="status">{{ notice() }}</p>
+    }
     @if (error()) {
       <p class="alert error" role="alert">{{ error() }}</p>
     }
@@ -159,19 +191,29 @@ export class ContentInteractionsComponent {
   readonly contentId = input.required<number>();
   readonly businessId = input<number | null>(null);
   readonly ratings = input(false);
+  readonly initiallyOpen = input(false);
   readonly stars = [1, 2, 3, 4, 5];
   readonly data = signal<Interactions | null>(null);
   readonly showComments = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly notice = signal('');
   readonly replyTo = signal<number | null>(null);
   readonly editingId = signal<number | null>(null);
   comment = '';
   replyText = '';
   editText = '';
+  commentAnonymous = false;
+  replyAnonymous = false;
+  private loadSequence = 0;
 
   constructor() {
-    effect(() => void this.load(this.endpoint()));
+    effect(() => {
+      const endpoint = this.endpoint();
+      this.showComments.set(this.initiallyOpen());
+      this.data.set(null);
+      void this.load(endpoint);
+    });
     effect(() => {
       const changed = this.ratingUpdates.changed();
       if (changed && changed.businessId === this.businessId()) void this.load(this.endpoint());
@@ -182,12 +224,22 @@ export class ContentInteractionsComponent {
     return `/content/${this.kind()}/${this.contentId()}/interactions`;
   }
 
+  toggleComments() {
+    const open = !this.showComments();
+    this.showComments.set(open);
+    if (open) {
+      this.error.set('');
+      void this.load(this.endpoint());
+    }
+  }
+
   private async load(endpoint: string) {
+    const sequence = ++this.loadSequence;
     try {
       const result = await this.api.get<Interactions>(endpoint);
-      if (endpoint === this.endpoint()) this.data.set(result);
+      if (sequence === this.loadSequence && endpoint === this.endpoint()) this.data.set(result);
     } catch (error) {
-      if (endpoint === this.endpoint()) this.error.set((error as Error).message);
+      if (sequence === this.loadSequence && endpoint === this.endpoint()) this.error.set((error as Error).message);
     }
   }
 
@@ -203,61 +255,150 @@ export class ContentInteractionsComponent {
     return (summary?.upvotes ?? 0) - (summary?.downvotes ?? 0);
   }
   openProfile(userId: number) {
-    void this.router.navigate(['/workspace', 'Get to Know'], { queryParams: { profile: userId } });
+    void this.router.navigate(['/workspace', 'Profile', userId]);
   }
-  startEdit(entry: Interactions['comments'][number]) {
+
+  readonly thread = computed(() => {
+    const comments = this.data()?.comments ?? [];
+    const ids = new Set(comments.map(entry => entry.interaction_id));
+    const children = new Map<number, CommentEntry[]>();
+    const roots: CommentEntry[] = [];
+    for (const entry of comments) {
+      const parent = entry.parent_interaction_id;
+      if (parent == null || !ids.has(parent)) {
+        roots.push(entry);
+      } else {
+        const replies = children.get(parent) ?? [];
+        replies.push(entry);
+        children.set(parent, replies);
+      }
+    }
+
+    const rows: { entry: CommentEntry; indent: number }[] = [];
+    const seen = new Set<number>();
+    const append = (entries: CommentEntry[]) => {
+      const stack = entries.slice().reverse().map(entry => ({ entry, indent: 0 }));
+      while (stack.length) {
+        const row = stack.pop()!;
+        const id = row.entry.interaction_id;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        rows.push(row);
+        const replies = children.get(id) ?? [];
+        for (let index = replies.length - 1; index >= 0; index--) {
+          stack.push({ entry: replies[index], indent: Math.min(row.indent + 1, 2) });
+        }
+      }
+    };
+    append(roots);
+    append(comments.filter(entry => !seen.has(entry.interaction_id)));
+    return rows;
+  });
+
+  startReply(entry: CommentEntry) {
+    this.editingId.set(null);
+    this.cancelReply();
+    this.replyTo.set(entry.interaction_id);
+  }
+
+  startEdit(entry: CommentEntry) {
+    this.cancelReply();
     this.editingId.set(entry.interaction_id);
     this.editText = entry.comment;
   }
-  topLevelComments() {
-    return (this.data()?.comments ?? []).filter((entry) => !entry.parent_interaction_id);
+
+  async submitReply(parentId: number) {
+    if (!this.replyText.trim()) return;
+    if (await this.submit('Comment', undefined, parentId)) this.cancelReply();
   }
-  replies(parentId: number) {
-    return (this.data()?.comments ?? []).filter((entry) => entry.parent_interaction_id === parentId);
-  }
-  async submitReply(parentInteractionId: number) {
-    await this.submit('Comment', undefined, parentInteractionId, this.replyText);
-    this.replyText = '';
-    this.replyTo.set(null);
-  }
+
   cancelReply() {
     this.replyTo.set(null);
     this.replyText = '';
-  }
-  async saveEdit(entry: Interactions['comments'][number]) {
-    if (this.busy()) return;
-    this.busy.set(true); this.error.set('');
-    try {
-      await this.api.put(`/content/posts/interactions/${entry.interaction_id}`, { type: 'Comment', comment: this.editText });
-      this.editingId.set(null); await this.load(this.endpoint());
-    } catch (error) { this.error.set((error as Error).message); } finally { this.busy.set(false); }
-  }
-  async report(entry: Interactions['comments'][number]) {
-    const reason = window.prompt('Why are you reporting this comment?', 'Inappropriate content');
-    if (!reason?.trim() || this.busy()) return;
-    this.busy.set(true); this.error.set('');
-    try {
-      await this.api.post('/reports', { kind: this.kind(), id: this.contentId(), reason: reason.trim(), details: `Comment ${entry.interaction_id}: ${entry.comment}` });
-    } catch (error) { this.error.set((error as Error).message); } finally { this.busy.set(false); }
+    this.replyAnonymous = false;
   }
 
-  async submit(type: string, rating?: number, parentInteractionId?: number, commentText?: string) {
+  async saveEdit(entry: CommentEntry) {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
+    try {
+      await this.api.put(`/content/posts/interactions/${entry.interaction_id}`, { type: 'Comment', comment: this.editText });
+      this.editingId.set(null);
+      await this.load(this.endpoint());
+    } catch (error) {
+      this.error.set((error as Error).message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async remove(entry: CommentEntry) {
+    if (this.busy() || !window.confirm('Delete this comment?')) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await this.api.delete(`/content/posts/interactions/${entry.interaction_id}`);
+      if (this.editingId() === entry.interaction_id) this.editingId.set(null);
+      if (this.replyTo() === entry.interaction_id) this.cancelReply();
+      await this.load(this.endpoint());
+    } catch (error) {
+      this.error.set((error as Error).message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async report(entry: CommentEntry) {
+    if (this.busy()) return;
+    const reason = window.prompt('Why are you reporting this comment or reply?');
+    if (!reason?.trim()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.notice.set('');
+    try {
+      await this.api.post('/reports', {
+        kind: 'posts', id: this.contentId(), commentId: entry.interaction_id,
+        reason: 'Other', otherReason: reason.trim(),
+      });
+      this.notice.set('Report submitted.');
+    } catch (error) {
+      this.error.set((error as Error).message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async submit(type: string, rating?: number, parentInteractionId?: number): Promise<boolean> {
+    if (this.busy()) return false;
+    const isComment = type === 'Comment';
+    const isReply = parentInteractionId != null;
+    const message = (isReply ? this.replyText : this.comment).trim();
+    if (isComment && !message) return false;
+
+    this.busy.set(true);
+    this.error.set('');
+    this.notice.set('');
     const endpoint = this.endpoint();
     try {
       await this.api.post(endpoint, {
-        type,
-        rating,
-        comment: type === 'Comment' ? (commentText ?? this.comment).trim() : undefined,
-        parentInteractionId,
+        type, rating, parentInteractionId,
+        comment: isComment ? message : undefined,
+        isAnonymous: isComment && this.kind() === 'posts' && (isReply ? this.replyAnonymous : this.commentAnonymous),
       });
-      if (type === 'Comment') this.comment = '';
+      if (isComment) {
+        this.showComments.set(true);
+        if (!isReply) {
+          this.comment = '';
+          this.commentAnonymous = false;
+        }
+      }
       if (type === 'Rating' && this.businessId()) this.ratingUpdates.notify(this.businessId()!);
       else await this.load(endpoint);
+      return true;
     } catch (error) {
       this.error.set((error as Error).message);
+      return false;
     } finally {
       this.busy.set(false);
     }

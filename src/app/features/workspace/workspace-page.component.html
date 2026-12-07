@@ -77,11 +77,19 @@
         <div class="breadcrumb">
           <span>Workspace</span><app-ui-icon name="chevron" /><strong>{{ page() }}</strong>
         </div>
+        <div class="actions workspace-account-actions">
+        <a class="button-link notification-link" [routerLink]="['/workspace', 'Notifications']"
+          [attr.aria-label]="'Notifications, ' + inbox().unread_count + ' unread'">
+          <app-ui-icon name="Notifications" />
+          @if (inbox().unread_count; as unread) {
+            <span class="badge">{{ unread > 99 ? '99+' : unread }}</span>
+          }
+        </a>
         <a
           class="account-link avatar"
-          [routerLink]="['/workspace', 'My Account']"
-          aria-label="My Account"
-          title="My Account"
+          [routerLink]="['/workspace', 'Profile', currentAccount.user_id]"
+          aria-label="My profile"
+          title="My profile"
         >
           @if (currentAccount.profile_picture) {
             <img [src]="currentAccount.profile_picture" alt="" />
@@ -89,6 +97,7 @@
             {{ initials() }}
           }
         </a>
+        </div>
       </header>
       <main class="content" id="main-content" tabindex="-1">
         <div class="page-heading" [class.home-heading]="isFeed()">
@@ -96,7 +105,7 @@
             <div class="page-icon"><app-ui-icon [name]="page()" /></div>
             <div>
               <h1>{{ page() === 'Home' ? 'Campus feed' : page() === 'Campus Info' ? 'Campus Information' : page() }}</h1>
-              <p>{{ pageDescriptions[page()] }}</p>
+              @if (pageDescriptions[page()]; as description) { <p>{{ description }}</p> }
             </div>
           </div>
           <div class="actions">
@@ -346,6 +355,22 @@
                     }
                   </div>
                 }
+                @if (form() === 'post' || form() === 'edit-post') {
+                  <p class="muted">Up to 10 photos, 3 MB each and 8 MB total per upload.</p>
+                  <label>Video <span class="field-optional">(optional, MP4 up to 10 MB)</span>
+                    <input type="file" accept="video/mp4,.mp4" [disabled]="busy()" (change)="pickVideo($event)" />
+                  </label>
+                  @if (selectedVideoName(); as filename) {
+                    <div class="actions"><span>{{ filename }}</span>
+                      <button type="button" (click)="clearSelectedVideo()">Remove selected video</button>
+                    </div>
+                  } @else if (draft['video_url']) {
+                    <label class="checkbox">
+                      <input type="checkbox" name="removeVideo" [(ngModel)]="draft['removeVideo']" />
+                      Remove existing video
+                    </label>
+                  }
+                }
                 @if (form() === 'meeting-status') {
                   <label
                     >Meeting date<input
@@ -535,37 +560,77 @@
             }
           </div>
           </ng-template>
+        } @else if (page() === 'Notifications') {
+          <section class="card reading-list" aria-label="Activity">
+            @if (inbox().unread_count) {
+              <button type="button" [disabled]="busy()" (click)="markNotificationsRead()">Mark all as read</button>
+            }
+            @for (item of inbox().items; track item.id) {
+              <div class="list-row">
+                <div>
+                  <p><strong>{{ item.author_name }}</strong> {{ item.is_reply ? 'replied to your comment.' : 'commented on your post.' }}</p>
+                  <small>{{ item.created_at | relativeTime }} @if (!item.is_read) { · Unread }</small>
+                </div>
+                <button type="button" [disabled]="busy()" (click)="openNotification(item)">View post</button>
+              </div>
+            } @empty {
+              @if (loadingList()) { <p role="status">Loading notifications…</p> }
+              @else if (!error()) { <p>No notifications yet.</p> }
+            }
+          </section>
+        } @else if (page() === 'Profile') {
+          @if (profile(); as person) {
+            <div class="reading-list stack">
+              <section class="card profile-card">
+                <div class="profile-heading">
+                  <span class="avatar large" aria-hidden="true">
+                    @if (person['profile_picture']) { <img [src]="person['profile_picture']" alt="" /> }
+                    @else { {{ person['full_name'].slice(0, 1) }} }
+                  </span>
+                  <div>
+                    <h2>{{ person['full_name'] }}</h2>
+                    <p>{{ roleLabel(person['role']) }}</p>
+                  </div>
+                </div>
+                @if (person['department'] || person['office']) {
+                  <p>{{ person['department'] }} {{ person['office'] }}</p>
+                }
+                @if (person['bio']) { <p class="body-copy">{{ person['bio'] }}</p> }
+                @if (person['businesses']?.length) { <p>Businesses: {{ person['businesses'].join(', ') }}</p> }
+                @if (person['user_id'] === currentAccount.user_id) {
+                  <div class="actions"><a class="button-link" [routerLink]="['/workspace', 'My Account']">Manage account</a></div>
+                }
+              </section>
+              <h2>{{ person['user_id'] === currentAccount.user_id ? 'My posts' : 'Posts' }}</h2>
+              @for (post of rows().slice(0, visibleFeedCount()); track rowKey(post)) {
+                <ng-container *ngTemplateOutlet="socialCard; context: { $implicit: post }" />
+              } @empty {
+                <p>No posts yet.</p>
+              }
+              @if (rows().length > visibleFeedCount()) {
+                <button type="button" (click)="showMorePosts()">Show more posts</button>
+              }
+            </div>
+          } @else if (loadingList()) {
+            <p role="status">Loading profile…</p>
+          }
+        } @else if (page() === 'Post') {
+          <div class="reading-list stack">
+            @for (post of rows(); track rowKey(post)) {
+              <ng-container *ngTemplateOutlet="socialCard; context: { $implicit: post, openComments: true }" />
+            } @empty {
+              @if (loadingList()) { <p role="status">Loading post…</p> }
+            }
+          </div>
         } @else if (details() && page() !== 'Campus Info') {
           <section class="card detail">
             <button (click)="details.set(null)">← Back to list</button>
-            @if (details()!['kind'] === 'profile') {
-              <div class="profile-heading">
-                <span class="avatar large">
-                  @if (details()!['profile_picture']) {
-                    <img [src]="details()!['profile_picture']" alt="" />
-                  } @else {
-                    {{ rowTitle(details()!).slice(0, 1) }}
-                  }
-                </span>
-                <div>
-                  <h2>{{ details()!['full_name'] }}</h2>
-                  <p>{{ roleLabel(details()!['role']) }}</p>
-                </div>
-              </div>
-              @if (details()!['department'] || details()!['office']) {
-                <p class="muted">{{ details()!['department'] }} {{ details()!['office'] }}</p>
-              }
-              @if (details()!['businesses']?.length) {
-                <p class="muted">Businesses: {{ details()!['businesses'].join(', ') }}</p>
-              }
-            } @else {
             <p class="eyebrow">{{ details()!['category'] || details()!['kind'] }}</p>
             <h2>{{ rowTitle(details()!) || (details()!['kind'] === 'places' ? 'Place post' : 'Details') }}</h2>
             <p class="muted">
               {{ details()!['author_name'] || details()!['location'] }}
               {{ details()!['organization_name'] }}
             </p>
-            }
             <p class="body-copy">{{ details()!['content'] || details()!['description'] || details()!['bio'] }}</p>
             @if (details()!['business_name']) { <p class="muted">Business: {{ details()!['business_name'] }}</p> }
             <app-image-gallery [images]="details()!['images'] ?? []" />
@@ -589,6 +654,7 @@
           </div>
         } @else if (page() === 'My Account') {
           <section class="card profile-card">
+            <a class="button-link" [routerLink]="['/workspace', 'Profile', currentAccount.user_id]">View my profile and posts</a>
             <h2>Profile information</h2>
             <div class="profile-heading">
               <span class="avatar large">
@@ -1015,9 +1081,7 @@
                 @let results = filtered();
                 @for (r of isFeed() ? results.slice(0, visibleFeedCount()) : results; track rowKey(r)) {
                   @if (isFeed() && ['posts', 'places', 'events'].includes(r['kind'])) {
-                    <app-social-post [post]="r" (profile)="openProfile($event)"
-                      (edit)="openForm(r['kind'] === 'places' ? 'place' : 'edit-post', r)" (remove)="deletePost(r)"
-                      (report)="report(r['kind'], r)" (save)="saveBookmark(true, r)" />
+                    <ng-container *ngTemplateOutlet="socialCard; context: { $implicit: r }" />
                   } @else {
                     <article class="card item" [class.directory-card]="page() === 'Get to Know'" (click)="page() === 'Get to Know' && r['user_id'] ? openProfile(r['user_id']) : null">
                       <div class="item-main">
@@ -1241,6 +1305,11 @@
             </div>
           }
         }
+        <ng-template #socialCard let-post let-openComments="openComments">
+          <app-social-post [post]="post" [openComments]="openComments ?? false" (profile)="openProfile($event)"
+            (edit)="openForm(post['kind'] === 'places' ? 'place' : 'edit-post', post)" (remove)="deletePost(post)"
+            (report)="report(post['kind'], post)" (save)="saveBookmark(true, post)" />
+        </ng-template>
         <ng-template #emptyState>
           <section class="card empty">
             <span class="page-icon"><app-ui-icon [name]="search ? 'search' : page()" /></span>

@@ -30,6 +30,9 @@ export class UiIconComponent {
     'Get to Know':
       'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-6-7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm3-4a4 4 0 0 1 0 8',
     'Saved Items': 'M6 4h12v17l-6-4-6 4V4Z',
+    Notifications: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0',
+    Profile: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-6-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM6 18c2-5 10-5 12 0',
+    Post: 'M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5',
     'My Account':
       'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-6-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM6 18c2-5 10-5 12 0',
     'Reported Content': 'M5 21V3m0 1c4-3 9 3 14 0v11c-5 3-10-3-14 0',

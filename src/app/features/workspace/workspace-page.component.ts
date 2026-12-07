@@ -9,6 +9,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timer } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../../core/services/api.service';
@@ -21,6 +23,19 @@ import { ImageGalleryComponent } from './image-gallery.component';
 import { SocialPostComponent } from './social-post.component';
 
 type Row = Record<string, any>;
+interface CommentNotification {
+  id: number;
+  post_id: number;
+  author_name: string;
+  is_read: boolean;
+  is_reply: boolean;
+  created_at: string;
+}
+
+interface NotificationInbox {
+  unread_count: number;
+  items: CommentNotification[];
+}
 @Component({
   selector: 'app-workspace-page',
   host: { class: 'sk-app' },
@@ -60,6 +75,7 @@ export class WorkspacePage {
     'Get to Know': 'Meet campus faculty, staff, and organization officers.',
     'Saved Items': 'Return to posts, places, events, and notices you’ve saved.',
     'My Account': 'Manage your profile and password.',
+    Notifications: 'Comments on your posts and replies to your comments.',
     'Reported Content': 'Review reports and record moderation decisions.',
     'User Accounts': 'Manage campus accounts, roles, and verification.',
     Permissions: 'Review the actions each role can perform.',
@@ -74,6 +90,7 @@ export class WorkspacePage {
   pendingUserChange = signal<Row | null>(null);
   organizations = signal<Row[]>([]);
   details = signal<Row | null>(null);
+  readonly profile = signal<Row | null>(null);
   revisions = signal<Row[]>([]);
   busy = signal(false);
   loadingList = signal(false);
@@ -84,12 +101,16 @@ export class WorkspacePage {
   teacher = '';
   subject = '';
   section = '';
-  profileId = '';
+  private targetId = '';
+  readonly inbox = signal<NotificationInbox>({ unread_count: 0, items: [] });
+  private inboxSequence = 0;
   announcementSort = 'newest';
   announcementAudience = '';
   kind = 'posts';
   draft: Row = {};
   readonly pictures = signal<string[]>([]);
+  readonly selectedVideoName = signal('');
+  private videoData: string | null = null;
   roles = [
     'Student',
     'Faculty',
@@ -100,20 +121,26 @@ export class WorkspacePage {
   ];
   constructor() {
     this.route.paramMap.subscribe((params) => {
-      const requestedPage = params.get('page') ?? this.auth.landing();
-      const page = this.auth.pages().includes(requestedPage) ? requestedPage : this.auth.landing();
+      const fixedPage = this.route.snapshot.data['page'] as string | undefined;
+      const requestedPage = fixedPage ?? params.get('page') ?? this.auth.landing();
+      const page = fixedPage || this.auth.pages().includes(requestedPage) ? requestedPage : this.auth.landing();
       if (page !== requestedPage) {
         void this.router.navigate(['/workspace', page], { replaceUrl: true });
         return;
       }
+      this.targetId = params.get('id') ?? '';
       void this.activate(page);
     });
     this.route.queryParamMap.subscribe((params) => {
-      this.profileId = params.get('profile') ?? '';
-      if (this.page() === 'Get to Know') {
-        this.details.set(null);
-        if (this.profileId) void this.performLoad();
-      }
+      const legacyProfile = params.get('profile');
+      if (legacyProfile && this.page() === 'Get to Know')
+        void this.router.navigate(['/workspace', 'Profile', legacyProfile], { replaceUrl: true });
+    });
+    timer(0, 30000).pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.account() && this.page() !== 'Notifications')
+        void this.refreshNotifications().catch(() => {});
+      else if (this.page() === 'Notifications' && !this.busy())
+        void this.refreshNotifications().catch(() => {});
     });
   }
   async request<T = any>(path: string, method = 'GET', data?: unknown): Promise<T> {
@@ -163,7 +190,28 @@ export class WorkspacePage {
     return role.replace(/([a-z])([A-Z])/g, '$1 $2');
   }
   openProfile(userId: number) {
-    void this.router.navigate(['/workspace', 'Get to Know'], { queryParams: { profile: userId } });
+    void this.router.navigate(['/workspace', 'Profile', userId]);
+  }
+
+  async refreshNotifications() {
+    const sequence = ++this.inboxSequence;
+    const inbox = await this.request<NotificationInbox>('/notifications');
+    if (sequence === this.inboxSequence) this.inbox.set(inbox);
+  }
+
+  async markNotificationsRead() {
+    await this.perform(async () => {
+      await this.request('/notifications/read', 'PUT', {});
+      await this.refreshNotifications();
+    });
+  }
+
+  async openNotification(item: CommentNotification) {
+    if (this.busy()) return;
+    await this.perform(async () => {
+      if (!item.is_read) await this.request('/notifications/read', 'PUT', { id: item.id });
+      await this.router.navigate(['/workspace', 'Post', item.post_id]);
+    });
   }
   formTitle() {
     const titles: Record<string, string> = {
@@ -190,8 +238,10 @@ export class WorkspacePage {
     this.page.set(page);
     this.menuOpen.set(false);
     this.form.set('');
+    this.notice.set('');
     this.showClassBrowser.set(false);
     this.details.set(null);
+    this.profile.set(null);
     this.revisions.set([]);
     this.rows.set([]);
     this.visibleFeedCount.set(15);
@@ -216,6 +266,7 @@ export class WorkspacePage {
   async load() {
     const currentPage = this.page();
     const currentKind = this.kind;
+    const currentTarget = this.targetId;
     const paths: Record<string, string> = {
       Home: '/feed',
       'To Go': '/content/' + this.kind,
@@ -238,8 +289,29 @@ export class WorkspacePage {
     }
     this.loadingList.set(true);
     const stillCurrent = () =>
-      this.page() === currentPage && this.kind === currentKind;
+      this.page() === currentPage && this.kind === currentKind && this.targetId === currentTarget;
     try {
+      if (currentPage === 'Notifications') {
+        await this.refreshNotifications();
+        return;
+      }
+      if (currentPage === 'Profile') {
+        const userPath = '/users/' + encodeURIComponent(currentTarget);
+        const [profile, posts] = await Promise.all([
+          this.request<Row>(userPath + '/profile'),
+          this.request<Row[]>(userPath + '/posts'),
+        ]);
+        if (stillCurrent()) {
+          this.profile.set(profile);
+          this.rows.set(posts);
+        }
+        return;
+      }
+      if (currentPage === 'Post') {
+        const post = await this.request<Row>('/posts/' + encodeURIComponent(currentTarget));
+        if (stillCurrent()) this.rows.set([post]);
+        return;
+      }
       const data = await this.request(paths[currentPage]);
       if (!stillCurrent()) return;
       const loadedRows = Array.isArray(data) ? data : [data];
@@ -249,11 +321,6 @@ export class WorkspacePage {
       })));
       if (currentPage === 'To Go' && this.account()?.role === 'BusinessOwner')
         this.businessOptions.set(await this.request<Row[]>('/me/businesses/options'));
-      if (currentPage === 'Get to Know' && this.profileId) {
-        const profile = await this.request<Row>(`/users/${encodeURIComponent(this.profileId)}/profile`);
-        if (stillCurrent() && this.profileId === String(profile['user_id']))
-          this.details.set({ ...profile, kind: 'profile', id: profile['user_id'] });
-      }
       if (currentPage === 'User Accounts' && stillCurrent()) {
         this.registrationRequests.set(await this.request<Row[]>('/admin/registrations'));
       }
@@ -375,6 +442,8 @@ export class WorkspacePage {
         .catch(error => this.error.set((error as Error).message));
     this.form.set(type);
     this.pictures.set([]);
+    this.selectedVideoName.set('');
+    this.videoData = null;
     this.draft = {
       isAnonymous: false,
       organizationId: null,
@@ -448,7 +517,8 @@ export class WorkspacePage {
     const field = event.target as HTMLInputElement;
     const files = Array.from(field.files ?? []);
     field.value = '';
-    const limit = this.form() === 'profile' ? 1 : 4;
+    const post = ['post', 'edit-post'].includes(this.form());
+    const limit = this.form() === 'profile' ? 1 : post ? 10 : 4;
     if (
       this.pictures().length + files.length > limit ||
       files.some(
@@ -457,6 +527,16 @@ export class WorkspacePage {
     ) {
       this.error.set(`Select up to ${limit} JPEG or PNG images, each at most 3 MB.`);
       return;
+    }
+    if (post) {
+      const selectedBytes = this.pictures().reduce((total, data) => {
+        const encoded = data.split(',')[1];
+        return total + encoded.length / 4 * 3 - (encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0);
+      }, 0);
+      if (files.reduce((total, file) => total + file.size, selectedBytes) > 8 * 1024 * 1024) {
+        this.error.set('Post photos can total up to 8 MB per upload.');
+        return;
+      }
     }
     const draft = this.draft;
     await this.perform(async () => {
@@ -477,6 +557,32 @@ export class WorkspacePage {
   removePicture(index: number) {
     this.pictures.update((current) => current.filter((_, position) => position !== index));
   }
+  async pickVideo(event: Event) {
+    const field = event.target as HTMLInputElement;
+    const file = field.files?.[0];
+    field.value = '';
+    if (!file) return;
+    if (file.type !== 'video/mp4' || file.size > 10 * 1024 * 1024) {
+      this.error.set('Choose an MP4 video up to 10 MB.');
+      return;
+    }
+    const draft = this.draft;
+    await this.perform(async () => {
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(new Error('The video could not be read.'));
+        reader.readAsDataURL(file);
+      });
+      if (this.draft !== draft) return;
+      this.videoData = data;
+      this.selectedVideoName.set(file.name);
+    });
+  }
+  clearSelectedVideo() {
+    this.selectedVideoName.set('');
+    this.videoData = null;
+  }
   id(row: Row) {
     return (
       row['id'] || row['post_id'] || row['place_id'] || row['event_id'] || row['announcement_id']
@@ -492,6 +598,10 @@ export class WorkspacePage {
             ? 'announcements'
             : this.kind;
       if (this.page() === 'Saved Items') {
+        if (itemKind === 'posts') {
+          await this.router.navigate(['/workspace', 'Post', row['id']]);
+          return;
+        }
         const all = await this.request('/content/' + itemKind);
         item = all.find((r: Row) => this.id(r) === row['id']);
         if (!item) throw new Error('This saved item is no longer available.');
@@ -505,6 +615,10 @@ export class WorkspacePage {
     await this.perform(async () => {
       await this.request((row['kind'] === 'places' ? '/admin/places/' : '/posts/') + this.id(row), 'DELETE');
       this.details.set(null);
+      if (this.page() === 'Post') {
+        await this.router.navigate(['/workspace', 'Home']);
+        return;
+      }
       await this.load();
       this.notice.set('Post deleted.');
     });
@@ -534,12 +648,15 @@ export class WorkspacePage {
         await this.request('/posts', 'POST', {
           ...d,
           images: pictures,
+          video: this.videoData,
           organizationId: d['organizationId'] ? Number(d['organizationId']) : null,
         });
       if (type === 'edit-post')
         await this.request('/posts/' + this.id(d), 'PUT', {
           content: d['content'],
           images: attachments,
+          video: this.videoData,
+          removeVideo: !!d['removeVideo'],
         });
       if (type === 'event')
         await this.request(

@@ -55,11 +55,17 @@
     <p class="body-copy">{{ r['content'] }}</p>
   }
   <app-image-gallery [images]="r['images'] ?? []" />
+  @if (r['video_url']) {
+    <video class="post-video" controls playsinline preload="metadata" aria-label="Post video">
+      <source [src]="r['video_url']" type="video/mp4" />
+    </video>
+  }
   <app-content-interactions
     [kind]="r['kind']"
     [contentId]="r['id']"
     [businessId]="r['business_id'] ?? null"
     [ratings]="!!r['business_id']"
+    [initiallyOpen]="openComments()"
   />
   </article>
 }

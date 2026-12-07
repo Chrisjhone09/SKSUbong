@@ -72,6 +72,7 @@ export class AuthStore {
       'Get to Know',
       'Saved Items',
       'Campus Info',
+      'Notifications',
       'My Account',
       ...(this.can('reports.moderate') ? ['Reported Content'] : []),
       ...(this.can('users.manage') ? ['User Accounts'] : []),
