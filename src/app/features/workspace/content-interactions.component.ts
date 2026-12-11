@@ -29,6 +29,9 @@ interface CommentEntry {
   created_at: string;
   edited_at?: string | null;
   can_edit?: boolean;
+  upvotes: number;
+  downvotes: number;
+  my_vote?: 'Upvote' | 'Downvote' | null;
 }
 
 @Component({
@@ -130,6 +133,10 @@ interface CommentEntry {
           </div>
           @if (kind() === 'posts') {
             <div class="comment-actions">
+              <button type="button" [disabled]="busy()" [attr.aria-pressed]="entry.my_vote === 'Upvote'"
+                (click)="submit('Upvote', undefined, entry.interaction_id)">↑ {{ entry.upvotes }}</button>
+              <button type="button" [disabled]="busy()" [attr.aria-pressed]="entry.my_vote === 'Downvote'"
+                (click)="submit('Downvote', undefined, entry.interaction_id)">↓ {{ entry.downvotes }}</button>
               <button type="button" (click)="startReply(entry)">Reply</button>
               @if (entry.can_edit) {
                 <button type="button" (click)="startEdit(entry)">Edit</button>
