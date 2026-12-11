@@ -76,8 +76,6 @@ export class AuthStore {
       'My Account',
       ...(this.can('reports.moderate') ? ['Reported Content'] : []),
       ...(this.can('users.manage') ? ['User Accounts'] : []),
-      ...(this.can('permissions.manage') ? ['Permissions'] : []),
-      ...(this.can('security.manage') ? ['System Security', 'Database'] : []),
     ];
   }
 
