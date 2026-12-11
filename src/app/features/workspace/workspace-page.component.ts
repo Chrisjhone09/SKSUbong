@@ -826,11 +826,11 @@ export class WorkspacePage {
     });
   }
   async deleteUser(row: Row) {
-    if (!window.confirm(`Deactivate ${row['full_name']}? Their history will be retained.`)) return;
+    if (!window.confirm(`Permanently delete ${row['full_name']}? Their account, posts, comments, and related records will be removed and cannot be recovered.`)) return;
     await this.perform(async () => {
       await this.request(`/admin/users/${row['user_id']}`, 'DELETE');
       await this.load();
-      this.notice.set('Account deactivated. Its history was retained.');
+      this.notice.set('Account and related records permanently deleted.');
     });
   }
   async deleteOwnAccount() {
