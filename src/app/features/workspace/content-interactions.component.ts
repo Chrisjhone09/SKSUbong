@@ -131,7 +131,7 @@ interface CommentEntry {
               <p>{{ entry.comment }}</p>
             </div>
           </div>
-          @if (kind() === 'posts') {
+          @if (kind() === 'posts' || kind() === 'places') {
             <div class="comment-actions">
               <button type="button" [disabled]="busy()" [attr.aria-pressed]="entry.my_vote === 'Upvote'"
                 (click)="submit('Upvote', undefined, entry.interaction_id)">↑ {{ entry.upvotes }}</button>
@@ -141,7 +141,7 @@ interface CommentEntry {
               @if (entry.can_edit) {
                 <button type="button" (click)="startEdit(entry)">Edit</button>
                 <button type="button" [disabled]="busy()" (click)="remove(entry)">Delete</button>
-              } @else {
+              } @else if (kind() === 'posts') {
                 <button type="button" [disabled]="busy()" (click)="report(entry)">Report</button>
               }
             </div>
@@ -336,7 +336,7 @@ export class ContentInteractionsComponent {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.api.put(`/content/posts/interactions/${entry.interaction_id}`, { type: 'Comment', comment: this.editText });
+      await this.api.put(`/content/${this.kind()}/interactions/${entry.interaction_id}`, { type: 'Comment', comment: this.editText });
       this.editingId.set(null);
       await this.load(this.endpoint());
     } catch (error) {
@@ -351,7 +351,7 @@ export class ContentInteractionsComponent {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.api.delete(`/content/posts/interactions/${entry.interaction_id}`);
+      await this.api.delete(`/content/${this.kind()}/interactions/${entry.interaction_id}`);
       if (this.editingId() === entry.interaction_id) this.editingId.set(null);
       if (this.replyTo() === entry.interaction_id) this.cancelReply();
       await this.load(this.endpoint());
