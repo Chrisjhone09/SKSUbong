@@ -1343,9 +1343,9 @@
           }
         }
         <ng-template #socialCard let-post let-openComments="openComments" let-saved="saved">
-          <app-social-post [post]="post" [openComments]="openComments ?? false" [saved]="saved ?? page() === 'Saved Items'" (profile)="openProfile($event)"
+          <app-social-post [post]="post" [openComments]="openComments ?? false" [saved]="post['saved'] ?? saved ?? page() === 'Saved Items'" (profile)="openProfile($event)"
             (edit)="openForm(post['kind'] === 'places' ? 'place' : 'edit-post', post)" (remove)="deletePost(post)"
-            (report)="report(post['kind'], post)" (save)="saveBookmark(!(saved ?? page() === 'Saved Items'), post)" />
+            (report)="report(post['kind'], post)" (save)="saveBookmark(!(post['saved'] ?? saved ?? page() === 'Saved Items'), post)" />
         </ng-template>
         <ng-template #emptyState>
           <section class="card empty">

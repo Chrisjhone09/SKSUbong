@@ -629,6 +629,14 @@ export class WorkspacePage {
     await this.perform(async () => {
       const d = row!;
       await this.request(`/content/${d['kind']}/${d['id']}/saved`, 'PUT', { saved });
+      if (d['kind'] === 'posts') {
+        this.rows.update(rows => rows.map(item =>
+          item['kind'] === 'posts' && this.id(item) === this.id(d) ? { ...item, saved } : item,
+        ));
+        if (this.details() && this.details()!['kind'] === 'posts' && this.id(this.details()!) === this.id(d)) {
+          this.details.update(item => item ? { ...item, saved } : item);
+        }
+      }
       if (!saved && this.page() === 'Saved Items') await this.load();
       this.notice.set(saved ? 'Item saved.' : 'Bookmark removed.');
     });
