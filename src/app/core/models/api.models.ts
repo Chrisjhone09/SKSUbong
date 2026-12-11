@@ -9,6 +9,8 @@ export interface Account extends ApiRow {
   account_status: string;
   email?: string;
   profile_picture?: string | null;
+  anonymous_name?: string | null;
+  anonymous_profile_picture?: string | null;
 }
 
 export interface SessionResponse {

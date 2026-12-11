@@ -62,19 +62,37 @@ export class ApiService {
   }
 
   private toApiError(response: HttpErrorResponse): ApiError {
-    const problem =
-      response.error && typeof response.error === 'object'
-        ? (response.error as ApiProblem)
-        : ({} as ApiProblem);
+    const problem = response.error && typeof response.error === 'object'
+      ? (response.error as ApiProblem)
+      : ({} as ApiProblem);
+    const serverMessage = this.readMessage(response.error);
     return new ApiError(
-      problem.error ??
-        problem.detail ??
+      serverMessage ??
         (response.status === 401
           ? 'Invalid school ID or password. Please sign in again.'
           : response.status === 403
             ? 'Your account does not have permission for this action.'
-            : (problem.title ?? response.message ?? 'The request could not be completed.')),
+            : response.status === 0
+              ? 'The server could not be reached. Check your connection and try again.'
+              : (problem.title ?? response.message ?? 'The request could not be completed.')),
       response.status,
     );
+  }
+
+  private readMessage(value: unknown): string | undefined {
+    if (typeof value === 'string' && value.trim()) {
+      try {
+        return this.readMessage(JSON.parse(value));
+      } catch {
+        return value.trim();
+      }
+    }
+    if (!value || typeof value !== 'object') return undefined;
+    const record = value as Record<string, unknown>;
+    for (const key of ['error', 'detail', 'message', 'title']) {
+      const message = this.readMessage(record[key]);
+      if (message) return message;
+    }
+    return undefined;
   }
 }

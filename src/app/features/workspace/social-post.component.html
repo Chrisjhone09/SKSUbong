@@ -32,7 +32,7 @@
         @if (!r['can_manage'] && !r['can_delete']) {
           <button (click)="report.emit()">Report post</button>
         }
-        <button (click)="save.emit()">Save post</button>
+        <button (click)="save.emit()">{{ saved() ? 'Unsave post' : 'Save post' }}</button>
       </div>
     </details>
   </div>

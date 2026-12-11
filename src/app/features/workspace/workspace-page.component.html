@@ -82,7 +82,7 @@
           [attr.aria-label]="'Notifications, ' + inbox().unread_count + ' unread'">
           <app-ui-icon name="Notifications" />
           @if (inbox().unread_count; as unread) {
-            <span class="badge">{{ unread > 99 ? '99+' : unread }}</span>
+            <span class="badge notification-badge" aria-live="polite">{{ unread > 99 ? '99+' : unread }}</span>
           }
         </a>
         <a
@@ -299,6 +299,12 @@
                     ></textarea>
                   </label>
                 }
+                @if (form() === 'anonymous-profile') {
+                  <label>Anonymous nickname
+                    <input name="nickname" [(ngModel)]="draft['nickname']" maxlength="80" required />
+                  </label>
+                  <p class="muted">This nickname and photo are shown when you choose “Post anonymously”.</p>
+                }
                 @if (form() === 'post' && !draft['organizationId']) {
                   <label class="checkbox"
                     ><input
@@ -318,6 +324,7 @@
                     'information',
                     'directory',
                     'profile',
+                    'anonymous-profile',
                   ].includes(form())
                 ) {
                   @if (draft['images']?.length) {
@@ -332,14 +339,20 @@
                     <p class="muted">Selecting new photos replaces the existing gallery.</p>
                   }
                   <label
-                    >{{ form() === 'profile' ? 'Profile photo' : 'Photos'
+                    >{{ ['profile', 'anonymous-profile'].includes(form()) ? 'Profile photo' : 'Photos'
                     }}<input
                       type="file"
                       accept="image/jpeg,image/png"
-                      [multiple]="form() !== 'profile'"
+                      [multiple]="!['profile', 'anonymous-profile'].includes(form())"
                       [disabled]="busy()"
                       (change)="pickImages($event)"
                   /></label>
+                  @if (form() === 'anonymous-profile' && currentAccount.anonymous_profile_picture) {
+                    <label class="checkbox">
+                      <input type="checkbox" name="removePicture" [(ngModel)]="draft['removePicture']" />
+                      Remove current anonymous photo
+                    </label>
+                  }
                   <div class="image-previews">
                     @for (picture of pictures(); track $index) {
                       <div>
@@ -711,6 +724,25 @@
               <div class="actions"><button type="button" (click)="addBusinessName()">+ Add business</button><button class="primary" type="button" [disabled]="busy()" (click)="saveBusinessNames()">Save businesses</button></div>
             </section>
           }
+          <section class="card account-security">
+            <h2>Anonymous profile</h2>
+            <div class="account-profile-preview">
+              <span class="avatar">
+                @if (currentAccount.anonymous_profile_picture) {
+                  <img [src]="currentAccount.anonymous_profile_picture" alt="" />
+                } @else {
+                  {{ (currentAccount.anonymous_name || 'Anonymous').slice(0, 1) }}
+                }
+              </span>
+              <div>
+                <strong>{{ currentAccount.anonymous_name || 'Anonymous' }}</strong>
+                <p class="muted">Shown on posts and comments you publish anonymously.</p>
+              </div>
+            </div>
+            <button type="button" (click)="openForm('anonymous-profile', { nickname: currentAccount.anonymous_name || 'Anonymous' })">
+              Customize anonymous profile
+            </button>
+          </section>
           <section class="card account-security">
             <h2>Account security</h2>
             <button type="button" (click)="openForm('password')">Change password</button>
@@ -1228,11 +1260,16 @@
                               @if (!r['can_manage'] && !r['can_delete']) {
                                 <button (click)="report(kind, r)">Report</button>
                               }
-                              <button (click)="saveBookmark(true, { kind, id: id(r) })">
-                                Save item
+                              <button (click)="saveBookmark(page() !== 'Saved Items', { kind, id: id(r) })">
+                                {{ page() === 'Saved Items' ? 'Unsave item' : 'Save item' }}
                               </button>
                             </div>
                           </details>
+                        } @else if (page() === 'Saved Items') {
+                          <button type="button" [disabled]="busy()" (click)="saveBookmark(false, { kind, id: id(r) })">
+                            Unsave {{ kind === 'posts' ? 'post' : 'item' }}
+                          </button>
+                          <button type="button" (click)="open(r)">View details →</button>
                         } @else if (
                           page() === 'Get to Know' && r['directory_id'] && can('official.manage')
                         ) {
@@ -1305,10 +1342,10 @@
             </div>
           }
         }
-        <ng-template #socialCard let-post let-openComments="openComments">
-          <app-social-post [post]="post" [openComments]="openComments ?? false" (profile)="openProfile($event)"
+        <ng-template #socialCard let-post let-openComments="openComments" let-saved="saved">
+          <app-social-post [post]="post" [openComments]="openComments ?? false" [saved]="saved ?? page() === 'Saved Items'" (profile)="openProfile($event)"
             (edit)="openForm(post['kind'] === 'places' ? 'place' : 'edit-post', post)" (remove)="deletePost(post)"
-            (report)="report(post['kind'], post)" (save)="saveBookmark(true, post)" />
+            (report)="report(post['kind'], post)" (save)="saveBookmark(!(saved ?? page() === 'Saved Items'), post)" />
         </ng-template>
         <ng-template #emptyState>
           <section class="card empty">

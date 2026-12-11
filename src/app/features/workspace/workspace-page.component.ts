@@ -230,6 +230,7 @@ export class WorkspacePage {
       report: 'Report content',
       resolution: 'Review report',
       profile: 'Edit profile',
+      'anonymous-profile': 'Customize anonymous profile',
       password: 'Change password',
     };
     return titles[this.form()];
@@ -254,6 +255,7 @@ export class WorkspacePage {
     if (page === 'Announcements') this.kind = 'announcements';
     if (page === 'Saved Items') this.kind = 'posts';
     await this.performLoad();
+    if (this.account()) void this.refreshNotifications().catch(() => {});
   }
   async performLoad() {
     this.error.set('');
@@ -518,7 +520,7 @@ export class WorkspacePage {
     const files = Array.from(field.files ?? []);
     field.value = '';
     const post = ['post', 'edit-post'].includes(this.form());
-    const limit = this.form() === 'profile' ? 1 : post ? 10 : 4;
+    const limit = ['profile', 'anonymous-profile'].includes(this.form()) ? 1 : post ? 10 : 4;
     if (
       this.pictures().length + files.length > limit ||
       files.some(
@@ -627,6 +629,7 @@ export class WorkspacePage {
     await this.perform(async () => {
       const d = row!;
       await this.request(`/content/${d['kind']}/${d['id']}/saved`, 'PUT', { saved });
+      if (!saved && this.page() === 'Saved Items') await this.load();
       this.notice.set(saved ? 'Item saved.' : 'Bookmark removed.');
     });
   }
@@ -715,6 +718,15 @@ export class WorkspacePage {
         await this.request('/profile', 'PUT', type === 'password'
           ? { fullName: this.account()!.full_name, currentPassword: d['currentPassword'], newPassword: d['newPassword'] }
           : { fullName: d['fullName'], schoolId: d['schoolId'], images: attachments });
+        const me = await this.request('/me');
+        this.auth.account.set(me.account);
+      }
+      if (type === 'anonymous-profile') {
+        await this.request('/profile/anonymous', 'PUT', {
+          nickname: d['nickname'],
+          images: pictures,
+          removePicture: !!d['removePicture'],
+        });
         const me = await this.request('/me');
         this.auth.account.set(me.account);
       }

@@ -13,6 +13,7 @@ import { ImageGalleryComponent } from './image-gallery.component';
 export class SocialPostComponent {
   readonly post = input.required<Record<string, any>>();
   readonly openComments = input(false);
+  readonly saved = input(false);
   readonly profile = output<number>();
   readonly edit = output<void>();
   readonly remove = output<void>();

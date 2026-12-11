@@ -104,7 +104,13 @@ interface CommentEntry {
                 }
               </button>
             } @else {
-              <span class="comment-avatar" aria-hidden="true">{{ entry.full_name.slice(0, 1) }}</span>
+              <span class="comment-avatar" aria-hidden="true">
+                @if (entry.profile_picture) {
+                  <img [src]="entry.profile_picture" alt="" />
+                } @else {
+                  {{ entry.full_name.slice(0, 1) }}
+                }
+              </span>
             }
             <div class="comment-body">
               <div class="comment-meta">
