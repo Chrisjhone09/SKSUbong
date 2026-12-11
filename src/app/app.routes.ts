@@ -16,6 +16,18 @@ export const routes: Routes = [
     title: 'Register · SK-SUbong',
   },
   {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/forgot-password.component').then((component) => component.ForgotPasswordComponent),
+    title: 'Forgot password · SK-SUbong',
+  },
+  {
+    path: 'reset-password',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/reset-password.component').then((component) => component.ResetPasswordComponent),
+    title: 'Reset password · SK-SUbong',
+  },
+  {
     path: 'register/:role',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/register.component').then((component) => component.RegisterComponent),
