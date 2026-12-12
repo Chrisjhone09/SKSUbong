@@ -265,8 +265,8 @@
                   }
                   @if (form() === 'place' && (account()?.role === 'BusinessOwner' || can('official.manage'))) {
                     <label>Business
-                      <select name="businessId" [(ngModel)]="draft['business_id']" required>
-                        <option [ngValue]="null">Choose your business</option>
+                      <select name="businessId" [(ngModel)]="draft['business_id']" [required]="account()?.role === 'BusinessOwner'">
+                        <option [ngValue]="null">No business — campus place</option>
                         @for (business of businessOptions(); track business['id']) {
                           <option [ngValue]="business['id']">{{ business['name'] }}</option>
                         }
