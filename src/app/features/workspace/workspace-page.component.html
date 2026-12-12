@@ -782,6 +782,12 @@
                   <option value="oldest">Oldest first</option>
                 </select>
               }
+              @if (page() === 'User Accounts') {
+                <select aria-label="Filter users by role" [(ngModel)]="userRoleFilter">
+                  <option value="">All roles</option>
+                  @for (role of roles; track role) { <option [value]="role">{{ roleLabel(role) }}</option> }
+                </select>
+              }
               @if (page() === 'My Class') {
                 <select
                   aria-label="Choose instructor"
@@ -871,7 +877,7 @@
               }
               <section class="card table-wrap user-accounts-table">
                 <table>
-                  <thead><tr><th>Profile</th><th>Name</th><th>Student ID</th><th>Role</th><th>Account</th><th>Verification</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>Profile</th><th>Name</th><th>Role</th><th>Account</th><th>Verification</th><th>Actions</th></tr></thead>
                   <tbody>
                     @for (r of filtered(); track r['user_id']) {
                       <tr>
@@ -880,13 +886,12 @@
                           @else { <span class="avatar" aria-hidden="true">{{ r['full_name'].slice(0, 1) }}</span> }
                         </td>
                         <td><strong>{{ r['full_name'] }}</strong><small class="table-subtext">{{ r['email'] }}</small></td>
-                        <td>{{ r['school_id'] }}</td>
                         <td>{{ roleLabel(r['role']) }}</td>
                         <td><span class="badge" [attr.data-status]="r['account_status']">{{ r['account_status'] }}</span></td>
                         <td><span class="badge" [attr.data-status]="r['verification_status']">{{ r['verification_status'] }}</span></td>
-                        <td><div class="table-actions"><a class="button-link" [routerLink]="['/workspace', 'Profile', r['user_id']]">View details</a><button type="button" (click)="editUser(r)">Edit</button><button type="button" class="danger" [disabled]="busy()" (click)="deleteUser(r)">Delete</button></div></td>
+                        <td><div class="table-actions"><button type="button" (click)="editUser(r)">Edit</button><button type="button" class="danger" [disabled]="busy()" (click)="deleteUser(r)">Delete</button></div></td>
                       </tr>
-                    } @empty { <tr><td colspan="7"><ng-container *ngTemplateOutlet="emptyState" /></td></tr> }
+                    } @empty { <tr><td colspan="6"><ng-container *ngTemplateOutlet="emptyState" /></td></tr> }
                   </tbody>
                 </table>
               </section>

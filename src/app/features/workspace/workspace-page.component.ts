@@ -98,6 +98,7 @@ export class WorkspacePage {
   notice = signal('');
   form = signal('');
   search = '';
+  userRoleFilter = '';
   teacher = '';
   subject = '';
   section = '';
@@ -248,6 +249,7 @@ export class WorkspacePage {
     this.visibleFeedCount.set(15);
     this.registrationRequests.set([]);
     this.search = '';
+    this.userRoleFilter = '';
     this.teacher = '';
     this.subject = '';
     this.section = '';
@@ -340,6 +342,8 @@ export class WorkspacePage {
       (r) =>
         JSON.stringify(r).toLowerCase().includes(q),
     );
+    if (this.page() === 'User Accounts')
+      return matches.filter(r => !this.userRoleFilter || r['role'] === this.userRoleFilter);
     if (this.page() === 'My Class') {
       const classes = matches.filter(r =>
       (!this.teacher || String(r['faculty_user_id']) === this.teacher) &&
