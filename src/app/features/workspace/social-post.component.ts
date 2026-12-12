@@ -19,4 +19,8 @@ export class SocialPostComponent {
   readonly remove = output<void>();
   readonly report = output<void>();
   readonly save = output<void>();
+
+  roleLabel(role: string): string {
+    return role.replace(/([a-z])([A-Z])/g, '$1 $2');
+  }
 }

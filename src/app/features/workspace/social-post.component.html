@@ -16,6 +16,9 @@
     } @else {
       <strong>{{ r['author_name'] }}</strong>
     }
+      @if (r['author_role'] && r['author_role'] !== 'Student') {
+        <small class="author-role">{{ roleLabel(r['author_role']) }}</small>
+      }
       <p class="muted">
         {{ r['created_at'] | relativeTime }} · {{ r['category'] }}
       </p>
