@@ -224,6 +224,7 @@ export class WorkspacePage {
       if (!item.is_read) await this.request('/notifications/read', 'PUT', { id: item.id });
       if (item.kind === 'class-status') await this.router.navigate(['/workspace', 'My Class']);
       else if (item.kind === 'announcement') await this.router.navigate(['/workspace', 'Announcements']);
+      else if (item.kind === 'report') await this.router.navigate(['/workspace', 'Reported Content']);
       else await this.router.navigate(['/workspace', 'Post', item.post_id]);
     });
   }
