@@ -292,11 +292,23 @@
                     }}<textarea
                       name="content"
                       [(ngModel)]="draft[form() === 'event' || form() === 'place' ? 'description' : 'content']"
+                      (input)="form() === 'post' ? onPostMentionInput($event) : null"
                       [required]="!['post', 'edit-post', 'place'].includes(form())"
                       maxlength="20000"
                       rows="6"
                       [placeholder]="form() === 'post' ? 'What’s happening on campus?' : ''"
                     ></textarea>
+                    @if (form() === 'post' && mentionSuggestions().length) {
+                      <div class="mention-suggestions" role="listbox" aria-label="People to mention">
+                        @for (person of mentionSuggestions(); track person['user_id']) {
+                          <button type="button" role="option" (click)="selectPostMention(person)">
+                            @if (person['profile_picture']) { <img [src]="person['profile_picture']" alt="" /> }
+                            @else { <span class="mention-avatar">{{ person['full_name'].slice(0, 1) }}</span> }
+                            <span><strong>{{ person['full_name'] }}</strong><small>{{ roleLabel(person['role']) }}</small></span>
+                          </button>
+                        }
+                      </div>
+                    }
                   </label>
                 }
                 @if (form() === 'anonymous-profile') {
@@ -580,8 +592,10 @@
             }
             @for (item of inbox().items; track item.id) {
               <div class="list-row">
+                @if (item.profile_picture) { <img class="notification-picture" [src]="item.profile_picture" alt="" /> }
+                @else { <span class="notification-picture notification-initial" aria-hidden="true">{{ item.author_name.slice(0, 1) }}</span> }
                 <div>
-                  <p><strong>{{ item.author_name }}</strong> {{ item.is_reply ? 'replied to your comment.' : 'commented on your post.' }}</p>
+                  <p><strong>{{ item.author_name }}</strong> {{ item.is_mention ? 'mentioned you.' : item.is_reply ? 'replied to your comment.' : 'commented on your post.' }}</p>
                   <small>{{ item.created_at | relativeTime }} @if (!item.is_read) { · Unread }</small>
                 </div>
                 <button type="button" [disabled]="busy()" (click)="openNotification(item)">View post</button>

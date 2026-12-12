@@ -27,8 +27,10 @@ interface CommentNotification {
   id: number;
   post_id: number;
   author_name: string;
+  profile_picture?: string | null;
   is_read: boolean;
   is_reply: boolean;
+  is_mention: boolean;
   created_at: string;
 }
 
@@ -99,6 +101,10 @@ export class WorkspacePage {
   form = signal('');
   search = '';
   userRoleFilter = '';
+  readonly mentionSuggestions = signal<Row[]>([]);
+  private mentionStart = -1;
+  private mentionEnd = -1;
+  private mentionSequence = 0;
   teacher = '';
   subject = '';
   section = '';
@@ -250,6 +256,7 @@ export class WorkspacePage {
     this.registrationRequests.set([]);
     this.search = '';
     this.userRoleFilter = '';
+    this.mentionSuggestions.set([]);
     this.teacher = '';
     this.subject = '';
     this.section = '';
@@ -753,12 +760,33 @@ export class WorkspacePage {
       );
     });
   }
+  async onPostMentionInput(event: Event): Promise<void> {
+    const target = event.target as HTMLTextAreaElement;
+    const text = String(this.draft['content'] ?? '');
+    const cursor = target.selectionStart ?? text.length;
+    const match = text.slice(0, cursor).match(/(?:^|\s)@([^\s@]*)$/);
+    if (!match) { this.mentionSuggestions.set([]); return; }
+    this.mentionStart = cursor - match[1].length - 1;
+    this.mentionEnd = cursor;
+    const sequence = ++this.mentionSequence;
+    try {
+      const people = await this.request<Row[]>('/users/mention-search?q=' + encodeURIComponent(match[1]));
+      if (sequence === this.mentionSequence) this.mentionSuggestions.set(people);
+    } catch { if (sequence === this.mentionSequence) this.mentionSuggestions.set([]); }
+  }
+  selectPostMention(person: Row): void {
+    const text = String(this.draft['content'] ?? '');
+    if (this.mentionStart < 0) return;
+    this.draft['content'] = text.slice(0, this.mentionStart) + '@' + person['full_name'] + ' ' + text.slice(this.mentionEnd);
+    this.mentionSuggestions.set([]); this.mentionStart = this.mentionEnd = -1;
+  }
   async announcementStatus(row: Row) {
     if (row['status'] === 'Published' && !window.confirm('Delete this announcement?')) return;
     await this.perform(async () => {
-      await this.request('/admin/announcements/' + row['announcement_id'] + '/status', 'PUT', {
-        status: row['status'] === 'Published' ? 'Inactive' : 'Published',
-      });
+      if (row['status'] === 'Published')
+        await this.request('/admin/announcements/' + row['announcement_id'], 'DELETE');
+      else
+        await this.request('/admin/announcements/' + row['announcement_id'] + '/status', 'PUT', { status: 'Published' });
       await this.load();
     });
   }

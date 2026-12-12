@@ -36,6 +36,10 @@ export class UserDetailsComponent {
 
   roleLabel(role: string): string { return role.replace(/([a-z])([A-Z])/g, '$1 $2'); }
 
+  roleChanged(role: string, row: UserDetails): void {
+    if (role !== 'Student') row['school_id'] = '';
+  }
+
   async save(): Promise<void> {
     const row = this.user();
     if (!row || this.busy()) return;

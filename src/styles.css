@@ -430,6 +430,64 @@ app-ui-icon svg {
   padding: 0.35rem 0.55rem;
   font-size: 0.8rem;
 }
+.mention-suggestions {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  margin-top: -0.55rem;
+  margin-bottom: 0.65rem;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 10px 24px #102e2720;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.mention-suggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 42px;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.mention-suggestions button:hover { background: var(--mint); }
+.mention-suggestions img,
+.mention-avatar {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.mention-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--flax, #ede383);
+  color: var(--green);
+  font-weight: 750;
+}
+.mention-suggestions strong,
+.mention-suggestions small { display: block; }
+.mention-suggestions small { color: var(--muted); font-size: 0.75rem; }
+.notification-picture {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.notification-initial {
+  display: grid;
+  place-items: center;
+  background: var(--flax, #ede383);
+  color: var(--green);
+  font-weight: 750;
+}
 .user-details-page {
   min-height: 100svh;
   padding: 2rem clamp(1rem, 4vw, 4rem);

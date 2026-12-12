@@ -35,6 +35,13 @@ interface CommentEntry {
   my_vote?: 'Upvote' | 'Downvote' | null;
 }
 
+interface MentionPerson {
+  user_id: number;
+  full_name: string;
+  profile_picture?: string | null;
+  role: string;
+}
+
 @Component({
   selector: 'app-content-interactions',
   imports: [DecimalPipe, FormsModule, RelativeTimePipe],
@@ -152,7 +159,17 @@ interface CommentEntry {
             <form class="comment-form nested-form" (ngSubmit)="submitReply(entry.interaction_id)">
               <label class="replying-to" [attr.for]="'reply-' + entry.interaction_id">Replying to {{ entry.full_name }}</label>
               <textarea name="reply" [id]="'reply-' + entry.interaction_id" [(ngModel)]="replyText"
-                rows="2" maxlength="2000" placeholder="Write a reply…"></textarea>
+                (input)="onMentionInput(replyText, $event, 'reply')" rows="2" maxlength="2000" placeholder="Write a reply…"></textarea>
+              @if (mentionField() === 'reply' && mentionSuggestions().length) {
+                <div class="mention-suggestions" role="listbox" aria-label="People to mention">
+                  @for (person of mentionSuggestions(); track person.user_id) {
+                    <button type="button" role="option" (click)="selectMention(person)">
+                      @if (person.profile_picture) { <img [src]="person.profile_picture" alt="" /> } @else { <span class="mention-avatar">{{ person.full_name.slice(0, 1) }}</span> }
+                      <span><strong>{{ person.full_name }}</strong><small>{{ roleLabel(person.role) }}</small></span>
+                    </button>
+                  }
+                </div>
+              }
               <div class="comment-form-actions">
                 <select name="replyPrivacy" [(ngModel)]="replyAnonymous" aria-label="Reply visibility">
                   <option [ngValue]="false">Public</option>
@@ -178,8 +195,18 @@ interface CommentEntry {
       }
     }
     <form class="comment-form" (ngSubmit)="submit('Comment')">
-      <textarea name="comment" [(ngModel)]="comment" rows="2" maxlength="2000"
+      <textarea name="comment" [(ngModel)]="comment" (input)="onMentionInput(comment, $event, 'comment')" rows="2" maxlength="2000"
         placeholder="Write a comment…" aria-label="Comment"></textarea>
+      @if (mentionField() === 'comment' && mentionSuggestions().length) {
+        <div class="mention-suggestions" role="listbox" aria-label="People to mention">
+          @for (person of mentionSuggestions(); track person.user_id) {
+            <button type="button" role="option" (click)="selectMention(person)">
+              @if (person.profile_picture) { <img [src]="person.profile_picture" alt="" /> } @else { <span class="mention-avatar">{{ person.full_name.slice(0, 1) }}</span> }
+              <span><strong>{{ person.full_name }}</strong><small>{{ roleLabel(person.role) }}</small></span>
+            </button>
+          }
+        </div>
+      }
       <div class="comment-form-actions">
         @if (kind() === 'posts') {
           <select name="commentPrivacy" [(ngModel)]="commentAnonymous" aria-label="Comment visibility">
@@ -213,6 +240,8 @@ export class ContentInteractionsComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly mentionSuggestions = signal<MentionPerson[]>([]);
+  readonly mentionField = signal<'comment' | 'reply' | ''>('');
   readonly replyTo = signal<number | null>(null);
   readonly editingId = signal<number | null>(null);
   comment = '';
@@ -221,6 +250,9 @@ export class ContentInteractionsComponent {
   commentAnonymous = false;
   replyAnonymous = false;
   private loadSequence = 0;
+  private mentionStart = -1;
+  private mentionEnd = -1;
+  private mentionSequence = 0;
 
   constructor() {
     effect(() => {
@@ -275,6 +307,30 @@ export class ContentInteractionsComponent {
 
   roleLabel(role: string): string {
     return role.replace(/([a-z])([A-Z])/g, '$1 $2');
+  }
+
+  async onMentionInput(text: string, event: Event, field: 'comment' | 'reply'): Promise<void> {
+    const target = event.target as HTMLTextAreaElement;
+    const cursor = target.selectionStart ?? text.length;
+    const match = text.slice(0, cursor).match(/(?:^|\s)@([^\s@]*)$/);
+    if (!match) { this.mentionSuggestions.set([]); this.mentionField.set(''); return; }
+    this.mentionStart = cursor - match[1].length - 1;
+    this.mentionEnd = cursor;
+    this.mentionField.set(field);
+    const sequence = ++this.mentionSequence;
+    try {
+      const people = await this.api.get<MentionPerson[]>('/users/mention-search?q=' + encodeURIComponent(match[1]));
+      if (sequence === this.mentionSequence) this.mentionSuggestions.set(people);
+    } catch { if (sequence === this.mentionSequence) this.mentionSuggestions.set([]); }
+  }
+
+  selectMention(person: MentionPerson): void {
+    const field = this.mentionField();
+    const text = field === 'reply' ? this.replyText : this.comment;
+    if (!field || this.mentionStart < 0) return;
+    const next = text.slice(0, this.mentionStart) + '@' + person.full_name + ' ' + text.slice(this.mentionEnd);
+    if (field === 'reply') this.replyText = next; else this.comment = next;
+    this.mentionSuggestions.set([]); this.mentionField.set(''); this.mentionStart = this.mentionEnd = -1;
   }
 
   readonly thread = computed(() => {
