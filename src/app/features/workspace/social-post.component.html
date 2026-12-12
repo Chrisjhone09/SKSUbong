@@ -55,7 +55,7 @@
     </div>
   }
   @if (r['content']) {
-    <p class="body-copy">{{ r['content'] }}</p>
+    <p class="body-copy"><app-mention-text [text]="r['content']" [mentions]="r['mentions'] ?? []" /></p>
   }
   <app-image-gallery [images]="r['images'] ?? []" />
   @if (r['video_url']) {

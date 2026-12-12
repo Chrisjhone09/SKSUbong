@@ -3,11 +3,12 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { RelativeTimePipe } from '../../core/relative-time.pipe';
 import { ContentInteractionsComponent } from './content-interactions.component';
 import { ImageGalleryComponent } from './image-gallery.component';
+import { MentionTextComponent } from './mention-text.component';
 
 @Component({
   selector: 'app-social-post',
   templateUrl: './social-post.component.html',
-  imports: [DatePipe, DecimalPipe, RelativeTimePipe, ContentInteractionsComponent, ImageGalleryComponent],
+  imports: [DatePipe, DecimalPipe, RelativeTimePipe, ContentInteractionsComponent, ImageGalleryComponent, MentionTextComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SocialPostComponent {

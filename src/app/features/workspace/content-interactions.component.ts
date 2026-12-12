@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { RelativeTimePipe } from '../../core/relative-time.pipe';
 import { BusinessRatingUpdates } from './business-rating-updates.service';
+import { MentionTextComponent, MentionReference } from './mention-text.component';
 
 interface Interactions {
   summary: {
@@ -25,6 +26,7 @@ interface CommentEntry {
   full_name: string;
   profile_picture?: string | null;
   role?: string | null;
+  mentions?: MentionReference[];
   internal_author?: string | null;
   comment: string;
   created_at: string;
@@ -44,7 +46,7 @@ interface MentionPerson {
 
 @Component({
   selector: 'app-content-interactions',
-  imports: [DecimalPipe, FormsModule, RelativeTimePipe],
+  imports: [DecimalPipe, FormsModule, RelativeTimePipe, MentionTextComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="interaction-bar" aria-label="Comments and business rating">
@@ -137,7 +139,7 @@ interface MentionPerson {
                 <small>{{ entry.created_at | relativeTime }} @if (entry.edited_at) { · edited }</small>
               </div>
               @if (entry.internal_author) { <small>Author: {{ entry.internal_author }} · System administrators only</small> }
-              <p>{{ entry.comment }}</p>
+              <p><app-mention-text [text]="entry.comment" [mentions]="entry.mentions ?? []" /></p>
             </div>
           </div>
           @if (kind() === 'posts' || kind() === 'places') {

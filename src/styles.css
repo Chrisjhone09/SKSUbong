@@ -474,6 +474,11 @@ app-ui-icon svg {
 .mention-suggestions strong,
 .mention-suggestions small { display: block; }
 .mention-suggestions small { color: var(--muted); font-size: 0.75rem; }
+.mention-link {
+  font-weight: 750;
+  text-decoration: none;
+}
+.mention-link:hover { text-decoration: underline; }
 .notification-picture {
   width: 42px;
   height: 42px;
