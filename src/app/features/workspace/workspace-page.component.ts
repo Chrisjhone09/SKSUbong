@@ -769,6 +769,9 @@ export class WorkspacePage {
     this.pendingUserChange.set(row);
     this.userChangeDialog()?.nativeElement.showModal();
   }
+  async editUser(row: Row) {
+    await this.router.navigate(['/workspace', 'user-details', row['user_id']]);
+  }
   closeUserChangeDialog() {
     this.userChangeDialog()?.nativeElement.close();
     this.pendingUserChange.set(null);

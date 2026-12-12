@@ -396,6 +396,82 @@ app-ui-icon svg {
   font-weight: 650;
   margin-top: 0.12rem;
 }
+.comment-role {
+  color: var(--muted);
+  font-weight: 650;
+  margin-left: 0.35rem;
+}
+.user-accounts-table table {
+  min-width: 980px;
+}
+.admin-user-picture,
+.user-details-picture {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  display: block;
+}
+.table-subtext {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-top: 0.18rem;
+}
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.table-actions button,
+.table-actions .button-link {
+  min-height: 34px;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.8rem;
+}
+.user-details-page {
+  min-height: 100svh;
+  padding: 2rem clamp(1rem, 4vw, 4rem);
+  background: var(--paper);
+}
+.user-details-page .back-link {
+  display: inline-block;
+  margin-bottom: 1rem;
+  font-weight: 700;
+}
+.user-details-card {
+  max-width: 980px;
+  margin: 0 auto;
+}
+.compact-heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.user-details-picture,
+.user-details-card .avatar.large {
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
+  border-radius: 14px;
+}
+.user-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.user-details-grid .wide-field {
+  grid-column: 1 / -1;
+}
+.user-details-actions {
+  margin-top: 1.5rem;
+}
+@media (max-width: 700px) {
+  .user-details-grid { grid-template-columns: 1fr; }
+  .user-details-grid .wide-field { grid-column: auto; }
+}
 .forgot-password-link {
   display: inline-block;
   margin: -0.35rem 0 1rem;

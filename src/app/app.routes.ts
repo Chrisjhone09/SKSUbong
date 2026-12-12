@@ -41,6 +41,12 @@ export const routes: Routes = [
     title: 'Profile · SK-SUbong',
   },
   {
+    path: 'workspace/user-details/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/workspace/user-details.component').then((component) => component.UserDetailsComponent),
+    title: 'User details · SK-SUbong',
+  },
+  {
     path: 'workspace/Post/:id',
     data: { page: 'Post' },
     canActivate: [authGuard],

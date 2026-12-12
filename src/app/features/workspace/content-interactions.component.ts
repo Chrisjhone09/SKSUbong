@@ -24,6 +24,7 @@ interface CommentEntry {
   user_id?: number | null;
   full_name: string;
   profile_picture?: string | null;
+  role?: string | null;
   internal_author?: string | null;
   comment: string;
   created_at: string;
@@ -125,6 +126,7 @@ interface CommentEntry {
                   <strong>{{ entry.full_name }}</strong>
                 }
                 @if (entry.can_edit) { <span class="comment-you">You</span> }
+                @if (entry.role && entry.role !== 'Student') { <small class="comment-role">{{ roleLabel(entry.role) }}</small> }
                 <small>{{ entry.created_at | relativeTime }} @if (entry.edited_at) { · edited }</small>
               </div>
               @if (entry.internal_author) { <small>Author: {{ entry.internal_author }} · System administrators only</small> }
@@ -269,6 +271,10 @@ export class ContentInteractionsComponent {
   }
   openProfile(userId: number) {
     void this.router.navigate(['/workspace', 'Profile', userId]);
+  }
+
+  roleLabel(role: string): string {
+    return role.replace(/([a-z])([A-Z])/g, '$1 $2');
   }
 
   readonly thread = computed(() => {

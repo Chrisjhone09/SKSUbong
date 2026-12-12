@@ -869,69 +869,27 @@
                   }
                 </section>
               }
-              @for (r of filtered(); track r['user_id']) {
-                <section class="card user-card">
-                  <div class="user-heading">
-                    <span class="avatar" aria-hidden="true">{{ r['full_name'].slice(0, 1) }}</span>
-                    <div>
-                      <h2>{{ r['full_name'] }}</h2>
-                      <small>{{ r['role'] === 'Student' ? r['school_id'] : r['role'] }}</small>
-                    </div>
-                  </div>
-                  <div class="user-fields">
-                    <label
-                      >Role<select [(ngModel)]="r['role']">
-                        @for (role of roles; track role) {
-                          <option [value]="role">{{ roleLabel(role) }}</option>
-                        }
-                      </select></label
-                    ><label
-                      >Account<select [(ngModel)]="r['account_status']">
-                        <option>Active</option>
-                        <option>Suspended</option>
-                        <option>Inactive</option>
-                      </select></label
-                    ><label
-                      >Verification<select [(ngModel)]="r['verification_status']">
-                        <option>Pending</option>
-                        <option>Verified</option>
-                        <option>Rejected</option>
-                      </select></label
-                    >
-                    @if (r['role'] === 'BusinessOwner') {
-                      <label class="user-business-field">Business names
-                        <input
-                          [name]="'businessNames' + r['user_id']"
-                          [(ngModel)]="r['business_names_text']"
-                          placeholder="Business 1, Business 2"
-                          maxlength="5000"
-                        />
-                      </label>
-                    }
-                  </div>
-                  <div class="user-credentials">
-                    <label>Email address
-                      <input type="email" [name]="'email' + r['user_id']" [(ngModel)]="r['email']" maxlength="254" />
-                    </label>
-                    <label>New password <span class="field-optional">(optional)</span>
-                      <input type="password" [name]="'newPassword' + r['user_id']" [(ngModel)]="r['new_password']" minlength="12" maxlength="128" placeholder="Leave blank to keep current" />
-                    </label>
-                  </div>
-                  <div class="actions">
-                    <button class="primary" [disabled]="busy()" (click)="updateUser(r)">
-                      Save account</button
-                    ><button
-                      class="danger"
-                      [disabled]="busy()"
-                      (click)="deleteUser(r)"
-                    >
-                      Delete account
-                    </button>
-                  </div>
-                </section>
-              } @empty {
-                <ng-container *ngTemplateOutlet="emptyState" />
-              }
+              <section class="card table-wrap user-accounts-table">
+                <table>
+                  <thead><tr><th>Profile</th><th>Name</th><th>Student ID</th><th>Role</th><th>Account</th><th>Verification</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    @for (r of filtered(); track r['user_id']) {
+                      <tr>
+                        <td>
+                          @if (r['profile_picture']) { <img class="admin-user-picture" [src]="r['profile_picture']" alt="" /> }
+                          @else { <span class="avatar" aria-hidden="true">{{ r['full_name'].slice(0, 1) }}</span> }
+                        </td>
+                        <td><strong>{{ r['full_name'] }}</strong><small class="table-subtext">{{ r['email'] }}</small></td>
+                        <td>{{ r['school_id'] }}</td>
+                        <td>{{ roleLabel(r['role']) }}</td>
+                        <td><span class="badge" [attr.data-status]="r['account_status']">{{ r['account_status'] }}</span></td>
+                        <td><span class="badge" [attr.data-status]="r['verification_status']">{{ r['verification_status'] }}</span></td>
+                        <td><div class="table-actions"><a class="button-link" [routerLink]="['/workspace', 'Profile', r['user_id']]">View details</a><button type="button" (click)="editUser(r)">Edit</button><button type="button" class="danger" [disabled]="busy()" (click)="deleteUser(r)">Delete</button></div></td>
+                      </tr>
+                    } @empty { <tr><td colspan="7"><ng-container *ngTemplateOutlet="emptyState" /></td></tr> }
+                  </tbody>
+                </table>
+              </section>
             </div>
           } @else if (page() === 'Permissions') {
             <section class="card table-wrap">
