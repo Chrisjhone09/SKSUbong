@@ -27,10 +27,10 @@
       <summary aria-label="Post options">⋯</summary>
       <div class="option-menu" (click)="postMenu.open = false">
         @if (r['can_manage']) {
-          <button (click)="edit.emit()">Edit {{ r['kind'] === 'places' ? 'place' : 'post' }}</button>
+        <button (click)="edit.emit()">Edit {{ r['kind'] === 'places' ? 'place' : r['kind'] === 'announcements' ? 'announcement' : 'post' }}</button>
         }
         @if (r['can_delete']) {
-          <button class="danger" (click)="remove.emit()">Delete {{ r['kind'] === 'places' ? 'place' : 'post' }}</button>
+          <button class="danger" (click)="remove.emit()">Delete {{ r['kind'] === 'places' ? 'place' : r['kind'] === 'announcements' ? 'announcement' : 'post' }}</button>
         }
         @if (!r['can_manage'] && !r['can_delete']) {
           <button (click)="report.emit()">Report post</button>

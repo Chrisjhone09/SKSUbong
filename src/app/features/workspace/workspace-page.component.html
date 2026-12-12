@@ -4,7 +4,7 @@
     <aside class="sidebar">
       <a class="brand" [routerLink]="['/workspace', landing()]" (click)="menuOpen.set(false)">
         <span class="logo" aria-hidden="true"><img src="/sksu-logo.png" alt="" /></span>
-        <span>SK-SUbong<small>Campus portal</small></span>
+        <span>SK-SUbong<small>Your campus information system!</small></span>
       </a>
       <button
         class="mobile-menu icon-button"
@@ -117,9 +117,6 @@
             @if (page() === 'My Class' && can('classes.publish')) {
               <button class="primary" (click)="openForm('class')">+ Create class</button>
             }
-            @if (isExplore() && kind === 'events' && can('organizations.publish')) {
-              <button class="primary" (click)="openForm('event')">+ Create event</button>
-            }
             @if (isExplore() && kind === 'places' && canPostPlace()) {
               <button class="primary" (click)="openForm('place')">+ Post about a place</button>
             }
@@ -165,9 +162,7 @@
             [attr.aria-label]="isExplore() ? 'To Go categories' : 'Saved item type'"
           >
             @for (
-              type of isExplore()
-                ? (['Staff', 'BusinessOwner'].includes(account()?.role ?? '') ? ['places'] : ['places', 'events'])
-                : ['posts', 'places', 'events', 'announcements'];
+              type of isExplore() ? ['places'] : ['posts', 'places', 'events', 'announcements'];
               track type
             ) {
               <button
@@ -261,11 +256,14 @@
                   </div>
                 }
                 @if (
-                  ['post', 'edit-post', 'place', 'event', 'update', 'announcement', 'information'].includes(
+                  ['post', 'edit-post', 'place', 'event', 'announcement', 'information'].includes(
                     form()
                   )
                 ) {
-                  @if (form() === 'place' && account()?.role === 'BusinessOwner') {
+                  @if (form() === 'place') {
+                    <label>Place or business name<input name="placeName" [(ngModel)]="draft['name']" required maxlength="150" /></label>
+                  }
+                  @if (form() === 'place' && (account()?.role === 'BusinessOwner' || can('official.manage'))) {
                     <label>Business
                       <select name="businessId" [(ngModel)]="draft['business_id']" required>
                         <option [ngValue]="null">Choose your business</option>
@@ -434,7 +432,7 @@
                 @if (form() === 'announcement') {
                   <label
                     >Audience<select name="audience" [(ngModel)]="draft['audience']">
-                      @for (a of ['All students', 'All campus', 'Faculty', 'Staff']; track a) {
+                      @for (a of ['All campus', 'All students', 'Faculty', 'Staff']; track a) {
                         <option>{{ a }}</option>
                       }
                     </select></label
@@ -517,6 +515,7 @@
                   </label>
                 }
                 @if (form() === 'profile') {
+                  <label>Bio <span class="field-optional">(optional)</span><textarea name="bio" [(ngModel)]="draft['bio']" maxlength="500" rows="3" placeholder="Tell the campus community about yourself"></textarea></label>
                   <label
                     >Display name<input
                       name="fullName"
@@ -597,10 +596,10 @@
                 @if (item.profile_picture) { <img class="notification-picture" [src]="item.profile_picture" alt="" /> }
                 @else { <span class="notification-picture notification-initial" aria-hidden="true">{{ item.author_name.slice(0, 1) }}</span> }
                 <div>
-                  <p><strong>{{ item.author_name }}</strong> {{ item.is_mention ? 'mentioned you.' : item.is_reply ? 'replied to your comment.' : 'commented on your post.' }}</p>
+                  <p><strong>{{ item.author_name }}</strong> {{ item.kind === 'class-status' || item.kind === 'announcement' ? item.message : item.is_mention ? 'mentioned you.' : item.is_reply ? 'replied to your comment.' : 'commented on your post.' }}</p>
                   <small>{{ item.created_at | relativeTime }} @if (!item.is_read) { · Unread }</small>
                 </div>
-                <button type="button" [disabled]="busy()" (click)="openNotification(item)">View post</button>
+                <button type="button" [disabled]="busy()" (click)="openNotification(item)">{{ item.kind === 'class-status' ? 'View class' : item.kind === 'announcement' ? 'View announcements' : 'View post' }}</button>
               </div>
             } @empty {
               @if (loadingList()) { <p role="status">Loading notifications…</p> }
@@ -723,6 +722,7 @@
                   openForm('profile', {
                     fullName: account()!['full_name'],
                     schoolId: account()!['school_id'],
+                    bio: account()!['bio'],
                   })
                 "
               >
@@ -1046,7 +1046,7 @@
                   @if (can('official.manage')) {
                     <div class="actions">
                       <button (click)="openForm('information', r)">Edit information</button
-                      ><button (click)="history(r)">Revision history</button>
+                      >
                       <button
                         class="danger"
                         [disabled]="r['status'] === 'Inactive'"
@@ -1061,23 +1061,6 @@
                 <ng-container *ngTemplateOutlet="emptyState" />
               }
             </div>
-            @if (revisions().length) {
-              <section class="card revision-list">
-                <h2>Revision history</h2>
-                @for (r of revisions(); track r['revision_id']) {
-                  <div class="list-row">
-                    <div>
-                      <h3>{{ r['title'] }}</h3>
-                      <p>{{ r['recorded_at'] | relativeTime }} · {{ r['status'] }}</p>
-                      <p>{{ r['content'] }}</p>
-                    </div>
-                    <button [disabled]="busy()" (click)="restoreRevision(r)">
-                      Restore revision
-                    </button>
-                  </div>
-                }
-              </section>
-            }
           } @else {
             <div [class.feed-layout]="isFeed()">
               <div
@@ -1091,7 +1074,7 @@
               >
                 @let results = filtered();
                 @for (r of isFeed() ? results.slice(0, visibleFeedCount()) : results; track rowKey(r)) {
-                  @if (isFeed() && ['posts', 'places', 'events'].includes(r['kind'])) {
+                  @if (isFeed() && ['posts', 'places', 'events', 'announcements'].includes(r['kind'])) {
                     <ng-container *ngTemplateOutlet="socialCard; context: { $implicit: r }" />
                   } @else {
                     <article class="card item" [class.directory-card]="page() === 'Get to Know'" (click)="page() === 'Get to Know' && r['user_id'] ? openProfile(r['user_id']) : null">
@@ -1145,9 +1128,6 @@
                           <p>{{ r['organization_name'] }}</p>
                         }
                         @if (page() === 'Get to Know') {
-                          @if (r['subjects']) {
-                            <p>{{ r['subjects'] }}</p>
-                          }
                           @if (r['organizations']) {
                             <p>{{ r['organizations'] }}</p>
                           }
@@ -1160,6 +1140,9 @@
                         }
                         <app-image-gallery [images]="r['images'] ?? []" />
                         @if (isExplore()) {
+                          @if (r['place_name'] || r['business_name']) {
+                            <h2>{{ r['place_name'] || r['business_name'] }}</h2>
+                          }
                           @if (r['business_name']) { <p class="muted">Business: {{ r['business_name'] }}</p> }
                           @if (r['created_at']) {
                             <p class="muted">{{ r['created_at'] | relativeTime }}</p>
@@ -1183,12 +1166,12 @@
                               @if (meeting.instructions) {
                                 <p>{{ meeting.instructions }}</p>
                               }
-                            </div>
-                          }
-                          @for (update of r['updates']; track update.id) {
-                            <div class="comment">
-                              <small>{{ update.created_at | relativeTime }}</small>
-                              <p class="body-copy">{{ combinedText(update) }}</p>
+                              @if (can('classes.publish') && r['faculty_user_id'] === account()!['user_id']) {
+                                <div class="actions">
+                                  <button type="button" (click)="openForm('meeting-status', { class_id: r['class_id'], date: meeting.date, status: meeting.status, instructions: meeting.instructions, rescheduledAt: meeting.rescheduled_at })">Edit status</button>
+                                  <button type="button" class="danger" (click)="deleteMeetingStatus(r, meeting)">Delete status</button>
+                                </div>
+                              }
                             </div>
                           }
                         }
@@ -1268,9 +1251,6 @@
                           @if (
                             can('classes.publish') && r['faculty_user_id'] === account()!['user_id']
                           ) {
-                            <button class="primary" (click)="openForm('update', r)">
-                              Publish class update
-                            </button>
                             <button
                               (click)="
                                 openForm('meeting-status', {
@@ -1282,6 +1262,8 @@
                             >
                               Post today's class status
                             </button>
+                            <button (click)="openForm('class', r)">Edit class</button>
+                            <button class="danger" (click)="deleteClass(r)">Delete class</button>
                           }
                         } @else if (page() !== 'Get to Know' && page() !== 'Announcements') {
                           <button (click)="open(r)">View details →</button>
@@ -1299,6 +1281,8 @@
                             {{ r['status'] === 'Published' ? 'Delete announcement' : 'Restore' }}
                             </button>
                           }
+                        } @else if (page() === 'Announcements' && account()?.role === 'OrganizationOfficer' && r['author_user_id'] === account()!['user_id'] && r['review_status'] !== 'Approved') {
+                          <button (click)="openForm('announcement', r)">Edit announcement</button>
                         } @else if (page() === 'Announcements' && account()?.role === 'SystemAdministrator' && r['can_delete']) {
                           <button
                             class="danger"
@@ -1323,7 +1307,7 @@
         }
         <ng-template #socialCard let-post let-openComments="openComments" let-saved="saved">
           <app-social-post [post]="post" [openComments]="openComments ?? false" [saved]="post['saved'] ?? saved ?? page() === 'Saved Items'" (profile)="openProfile($event)"
-            (edit)="openForm(post['kind'] === 'places' ? 'place' : 'edit-post', post)" (remove)="deletePost(post)"
+            (edit)="openForm(post['kind'] === 'places' ? 'place' : post['kind'] === 'announcements' ? 'announcement' : 'edit-post', post)" (remove)="post['kind'] === 'announcements' ? announcementStatus(post) : deletePost(post)"
             (report)="report(post['kind'], post)" (save)="saveBookmark(!(post['saved'] ?? saved ?? page() === 'Saved Items'), post)" />
         </ng-template>
         <ng-template #emptyState>

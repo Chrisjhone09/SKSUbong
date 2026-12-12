@@ -32,6 +32,9 @@ interface CommentNotification {
   is_reply: boolean;
   is_mention: boolean;
   created_at: string;
+  kind?: string | null;
+  reference_id?: number | null;
+  message?: string | null;
 }
 
 interface NotificationInbox {
@@ -219,7 +222,9 @@ export class WorkspacePage {
     if (this.busy()) return;
     await this.perform(async () => {
       if (!item.is_read) await this.request('/notifications/read', 'PUT', { id: item.id });
-      await this.router.navigate(['/workspace', 'Post', item.post_id]);
+      if (item.kind === 'class-status') await this.router.navigate(['/workspace', 'My Class']);
+      else if (item.kind === 'announcement') await this.router.navigate(['/workspace', 'Announcements']);
+      else await this.router.navigate(['/workspace', 'Post', item.post_id]);
     });
   }
   formTitle() {
@@ -332,7 +337,7 @@ export class WorkspacePage {
         ...row,
         business_names_text: (row['business_names'] ?? []).join(', '),
       })));
-      if (currentPage === 'To Go' && this.account()?.role === 'BusinessOwner')
+      if (currentPage === 'To Go' && (this.account()?.role === 'BusinessOwner' || this.can('official.manage')))
         this.businessOptions.set(await this.request<Row[]>('/me/businesses/options'));
       if (currentPage === 'User Accounts' && stillCurrent()) {
         this.registrationRequests.set(await this.request<Row[]>('/admin/registrations'));
@@ -448,7 +453,7 @@ export class WorkspacePage {
     await this.performLoad();
   }
   openForm(type: string, row?: Row) {
-    if (type === 'place' && this.account()?.role === 'BusinessOwner')
+    if (type === 'place' && (this.account()?.role === 'BusinessOwner' || this.can('official.manage')))
       void this.request<Row[]>('/me/businesses/options').then(options => {
         this.businessOptions.set(options);
         if (this.form() === 'place' && !this.draft['business_id'] && options.length === 1)
@@ -661,6 +666,22 @@ export class WorkspacePage {
       this.notice.set('Class added. Its updates now appear in your Home feed.');
     });
   }
+  async deleteClass(row: Row) {
+    if (!window.confirm(`Delete ${this.rowTitle(row)} and its class statuses?`)) return;
+    await this.perform(async () => {
+      await this.request(`/classes/${row['class_id']}`, 'DELETE');
+      await this.load();
+      this.notice.set('Class deleted.');
+    });
+  }
+  async deleteMeetingStatus(row: Row, meeting: Row) {
+    if (!window.confirm('Delete this class status?')) return;
+    await this.perform(async () => {
+      await this.request(`/classes/${row['class_id']}/meeting-status?date=${encodeURIComponent(String(meeting['date']).slice(0, 10))}`, 'DELETE');
+      await this.load();
+      this.notice.set('Class status deleted.');
+    });
+  }
   async submit() {
     await this.perform(async () => {
       const type = this.form();
@@ -703,7 +724,7 @@ export class WorkspacePage {
             ? d['rescheduledAt'] + ':00+08:00'
             : null,
         });
-      if (type === 'class') await this.request('/classes', 'POST', d);
+      if (type === 'class') await this.request('/classes' + (d['class_id'] ? '/' + d['class_id'] : ''), d['class_id'] ? 'PUT' : 'POST', d);
       if (type === 'update') await this.request(`/classes/${d['class_id']}/updates`, 'POST', d);
       if (type === 'announcement')
         await this.request(
@@ -738,7 +759,7 @@ export class WorkspacePage {
           throw new Error('The new passwords do not match.');
         await this.request('/profile', 'PUT', type === 'password'
           ? { fullName: this.account()!.full_name, currentPassword: d['currentPassword'], newPassword: d['newPassword'] }
-          : { fullName: d['fullName'], schoolId: d['schoolId'], images: attachments });
+          : { fullName: d['fullName'], schoolId: d['schoolId'], bio: d['bio'], images: attachments });
         const me = await this.request('/me');
         this.auth.account.set(me.account);
       }
