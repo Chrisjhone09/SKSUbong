@@ -319,7 +319,9 @@ export class ContentInteractionsComponent {
   }
 
   roleLabel(role: string): string {
-    return role.replace(/([a-z])([A-Z])/g, '$1 $2');
+    return role === 'OrganizationOfficer'
+      ? 'Organization Officer'
+      : role.replace(/([a-z])([A-Z])/g, '$1 $2');
   }
 
   async onMentionInput(text: string, event: Event, field: 'comment' | 'reply'): Promise<void> {

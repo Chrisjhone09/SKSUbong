@@ -165,7 +165,9 @@
             [attr.aria-label]="isExplore() ? 'To Go categories' : 'Saved item type'"
           >
             @for (
-              type of isExplore() ? (account()?.role === 'Staff' ? ['places'] : ['places', 'events']) : ['posts', 'places', 'events', 'announcements'];
+              type of isExplore()
+                ? (['Staff', 'BusinessOwner'].includes(account()?.role ?? '') ? ['places'] : ['places', 'events'])
+                : ['posts', 'places', 'events', 'announcements'];
               track type
             ) {
               <button

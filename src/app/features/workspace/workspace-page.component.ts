@@ -194,7 +194,9 @@ export class WorkspacePage {
     return this.auth.initials();
   }
   roleLabel(role: string) {
-    return role.replace(/([a-z])([A-Z])/g, '$1 $2');
+    return role === 'OrganizationOfficer'
+      ? 'Organization Officer'
+      : role.replace(/([a-z])([A-Z])/g, '$1 $2');
   }
   openProfile(userId: number) {
     void this.router.navigate(['/workspace', 'Profile', userId]);

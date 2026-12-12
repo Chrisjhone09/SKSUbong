@@ -22,6 +22,8 @@ export class SocialPostComponent {
   readonly save = output<void>();
 
   roleLabel(role: string): string {
-    return role.replace(/([a-z])([A-Z])/g, '$1 $2');
+    return role === 'OrganizationOfficer'
+      ? 'Organization Officer'
+      : role.replace(/([a-z])([A-Z])/g, '$1 $2');
   }
 }

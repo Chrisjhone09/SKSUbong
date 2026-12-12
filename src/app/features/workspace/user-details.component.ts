@@ -34,7 +34,11 @@ export class UserDetailsComponent {
     finally { this.loading.set(false); }
   }
 
-  roleLabel(role: string): string { return role.replace(/([a-z])([A-Z])/g, '$1 $2'); }
+  roleLabel(role: string): string {
+    return role === 'OrganizationOfficer'
+      ? 'Organization Officer'
+      : role.replace(/([a-z])([A-Z])/g, '$1 $2');
+  }
 
   roleChanged(role: string, row: UserDetails): void {
     if (role !== 'Student') row['school_id'] = '';
