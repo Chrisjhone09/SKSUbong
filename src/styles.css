@@ -1560,6 +1560,21 @@ app-content-interactions > .alert {
 .comment-actions summary:hover {
   color: var(--green);
 }
+.view-replies {
+  background: transparent;
+  border: 0;
+  color: var(--green);
+  cursor: pointer;
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 750;
+  margin: 0.35rem 0 0 2.8rem;
+  padding: 0.2rem 0.4rem;
+}
+.view-replies:hover {
+  background: var(--mint);
+  border-radius: 6px;
+}
 .comment-actions pre {
   background: var(--canvas);
   border-radius: 8px;

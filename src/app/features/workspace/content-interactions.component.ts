@@ -105,6 +105,7 @@ interface MentionPerson {
       </div>
       @for (row of thread(); track row.entry.interaction_id) {
         @let entry = row.entry;
+        @if (isReplyVisible(entry)) {
         <article class="comment" [style.margin-inline-start.rem]="row.indent">
           <div class="comment-main">
             @if (entry.user_id; as userId) {
@@ -157,6 +158,13 @@ interface MentionPerson {
               }
             </div>
           }
+          @if ((replyCounts().get(entry.interaction_id) ?? 0) > 0) {
+            <button type="button" class="view-replies" (click)="toggleReplies(entry.interaction_id)"
+              [attr.aria-expanded]="expandedReplies().has(entry.interaction_id)">
+              {{ expandedReplies().has(entry.interaction_id) ? 'Hide replies' : 'View replies' }}
+              ({{ replyCounts().get(entry.interaction_id) }})
+            </button>
+          }
           @if (replyTo() === entry.interaction_id) {
             <form class="comment-form nested-form" (ngSubmit)="submitReply(entry.interaction_id)">
               <label class="replying-to" [attr.for]="'reply-' + entry.interaction_id">Replying to {{ entry.full_name }}</label>
@@ -192,6 +200,7 @@ interface MentionPerson {
             </form>
           }
         </article>
+        }
       } @empty {
         @if (data()) { <p class="muted">No comments yet. Be the first to comment.</p> }
       }
@@ -246,6 +255,7 @@ export class ContentInteractionsComponent {
   readonly mentionField = signal<'comment' | 'reply' | ''>('');
   readonly replyTo = signal<number | null>(null);
   readonly editingId = signal<number | null>(null);
+  readonly expandedReplies = signal<Set<number>>(new Set());
   comment = '';
   replyText = '';
   editText = '';
@@ -284,6 +294,7 @@ export class ContentInteractionsComponent {
 
   private async load(endpoint: string) {
     const sequence = ++this.loadSequence;
+    this.expandedReplies.set(new Set());
     try {
       const result = await this.api.get<Interactions>(endpoint);
       if (sequence === this.loadSequence && endpoint === this.endpoint()) this.data.set(result);
@@ -371,6 +382,35 @@ export class ContentInteractionsComponent {
     append(comments.filter(entry => !seen.has(entry.interaction_id)));
     return rows;
   });
+
+  readonly replyCounts = computed(() => {
+    const counts = new Map<number, number>();
+    for (const entry of this.data()?.comments ?? []) {
+      const parent = entry.parent_interaction_id;
+      if (parent != null) counts.set(parent, (counts.get(parent) ?? 0) + 1);
+    }
+    return counts;
+  });
+
+  isReplyVisible(entry: CommentEntry): boolean {
+    const comments = this.data()?.comments ?? [];
+    const byId = new Map(comments.map(comment => [comment.interaction_id, comment]));
+    let parentId = entry.parent_interaction_id ?? null;
+    while (parentId != null) {
+      if (!this.expandedReplies().has(parentId)) return false;
+      parentId = byId.get(parentId)?.parent_interaction_id ?? null;
+    }
+    return true;
+  }
+
+  toggleReplies(interactionId: number): void {
+    this.expandedReplies.update(current => {
+      const next = new Set(current);
+      if (next.has(interactionId)) next.delete(interactionId);
+      else next.add(interactionId);
+      return next;
+    });
+  }
 
   startReply(entry: CommentEntry) {
     this.editingId.set(null);
